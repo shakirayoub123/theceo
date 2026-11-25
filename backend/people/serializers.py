@@ -139,6 +139,8 @@ class LeadAssessmentCreateSerializer(serializers.ModelSerializer):
 class ClientSerializer(serializers.ModelSerializer):
     uuid = serializers.UUIDField(source="user.id")
     clientName = serializers.CharField(source="full_name")
+    # The payment-link email goes to the user's account email, so expose that one.
+    clientEmail = serializers.EmailField(source="user.email", read_only=True)
     meetingStatus = serializers.CharField(source="meeting_status")
     programStatus = serializers.CharField(source="program_status")
     contractStatus = serializers.CharField(source="contract_status")
@@ -152,6 +154,7 @@ class ClientSerializer(serializers.ModelSerializer):
         fields = [
             "uuid",
             "clientName",
+            "clientEmail",
             "meetingStatus",
             "programStatus",
             "contractStatus",

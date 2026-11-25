@@ -291,7 +291,8 @@ def get_structured_assessments_for_user(client_user):
     Returns structured list of all 6 assessments with their completion status
     and saved answers for the given user.
     """
-    from people.models import ClientFormAnswers, Lead, LeadAssessmentEntry
+    from lms.models import ClientFormAnswers
+    from people.models import Lead, LeadAssessmentEntry
 
     lead = Lead.objects.filter(email__iexact=client_user.email).first()
     structured_assessments = []
@@ -414,7 +415,8 @@ def save_assessment_for_user(user, assessment_id, questionnaire_title, data):
     Saves or updates assessment responses for a client in ClientFormAnswers
     and syncs to LeadAssessmentEntry.
     """
-    from people.models import ClientFormAnswers, Lead, LeadAssessmentEntry
+    from lms.models import ClientFormAnswers
+    from people.models import Lead, LeadAssessmentEntry
 
     form_answer, _ = ClientFormAnswers.objects.update_or_create(
         user_email=user.email,

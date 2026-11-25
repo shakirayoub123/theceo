@@ -1176,6 +1176,87 @@ class SubmitAssessmentView(APIView):
         )
 
 
+def _send_payment_link_email(
+    *,
+    recipient_email,
+    client_name,
+    program_title,
+    amount_with_currency,
+    payment_url,
+    sales_user=None,
+):
+    """Email a client their Stripe payment link (plain text + HTML).
+
+    The salesperson is CC'd and set as Reply-To so they have proof of delivery
+    and can forward the link if the client's mail filter holds it.
+    """
+    from django.core.mail import EmailMultiAlternatives
+    from django.utils.html import escape
+
+    from_address = settings.DEFAULT_FROM_EMAIL
+    if from_address and "<" not in from_address:
+        from_address = f"The CEO Influencers <{from_address}>"
+
+    sales_email = (getattr(sales_user, "email", "") or "").strip()
+    sales_name = _display_name(sales_user) if sales_user else "our sales team"
+    cc = (
+        [sales_email]
+        if sales_email and sales_email.lower() != recipient_email.lower()
+        else []
+    )
+    reply_to = [sales_email] if sales_email else []
+
+    subject = f"Your Payment Link for {program_title} - The CEO Influencers"
+    text_body = (
+        f"Hi {client_name},\n\n"
+        f"Your personalized payment link for {program_title} is ready.\n"
+        f"Amount due: {amount_with_currency}\n\n"
+        "Please complete your payment securely via Stripe using the link below:\n\n"
+        f"{payment_url}\n\n"
+        "After payment is verified, you will receive your payment confirmation, full client-dashboard access, "
+        "and instructions to schedule your first coaching influencer advisor meeting.\n\n"
+        f"If you have any questions, reply to this email and {sales_name} will assist you.\n\n"
+        "Best regards,\n"
+        "The CEO Influencers Team"
+    )
+    safe_url = escape(payment_url)
+    html_body = (
+        '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#222;line-height:1.5">'
+        f"<p>Hi {escape(client_name)},</p>"
+        f"<p>Your personalized payment link for <strong>{escape(program_title)}</strong> is ready.<br>"
+        f"Amount due: <strong>{escape(amount_with_currency)}</strong></p>"
+        "<p>Please complete your payment securely via Stripe:</p>"
+        f'<p><a href="{safe_url}" style="display:inline-block;background:#F6B72D;color:#000;'
+        'text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:6px">Complete Payment</a></p>'
+        f'<p style="font-size:13px;color:#555">Or copy this link into your browser:<br>'
+        f'<a href="{safe_url}">{safe_url}</a></p>'
+        "<p>After payment is verified, you will receive your payment confirmation, full client-dashboard "
+        "access, and instructions to schedule your first coaching influencer advisor meeting.</p>"
+        f"<p>If you have any questions, reply to this email and {escape(sales_name)} will assist you.</p>"
+        "<p>Best regards,<br>The CEO Influencers Team</p>"
+        "</div>"
+    )
+
+    email = EmailMultiAlternatives(
+        subject=subject,
+        body=text_body,
+        from_email=from_address,
+        to=[recipient_email],
+        cc=cc,
+        reply_to=reply_to,
+    )
+    email.attach_alternative(html_body, "text/html")
+    sent = email.send(fail_silently=False)
+    if sent != 1:
+        raise RuntimeError(f"Payment link email send() returned {sent}")
+    logger.info(
+        "Sent payment link email to %s (cc=%s) for program '%s'",
+        recipient_email,
+        cc,
+        program_title,
+    )
+
+
 class SalesCreatePaymentLinkView(APIView):
     """Create a Stripe payment link for a lead and email it"""
 
@@ -1312,21 +1393,10 @@ class SalesCreatePaymentLinkView(APIView):
         )
         amount_with_currency = f"{amount_display} {currency.upper()}"
 
-        subject = "Payment Link from The CEO Influencers"
-        message = (
-            f"Hi {lead.first_name or lead.email},\n\n"
-            f"Your personalized payment link for {service.title} is ready.\n"
-            f"Amount due: {amount_with_currency}\n\n"
-            f"Please complete your payment using the link below:\n\n"
-            f"{payment_url}\n\n"
-            "After payment is verified, you will receive your payment confirmation, full client-dashboard access, "
-            "and instructions to schedule your first coaching influencer advisor meeting.\n\n"
-            "If you have any questions, reply to this email and our sales team will assist you.\n\n"
-            "Best regards,\n"
-            "The CEO Influencers Team"
+        recipient_email = (lead.email or "").strip() or (
+            (getattr(client_profile, "email", "") or "").strip()
         )
-
-        if not lead.email:
+        if not recipient_email:
             return Response(
                 {
                     "error": "Payment link created but lead has no email address",
@@ -1335,34 +1405,33 @@ class SalesCreatePaymentLinkView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
         try:
-            validate_email(lead.email)
+            validate_email(recipient_email)
         except ValidationError:
             return Response(
                 {
                     "error": "Payment link created but lead email address is invalid",
                     "payment_link": payment_url,
-                    "email": lead.email,
+                    "email": recipient_email,
                 },
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
         try:
-            sent = send_mail(
-                subject,
-                message,
-                settings.DEFAULT_FROM_EMAIL,
-                [lead.email],
-                fail_silently=False,
+            _send_payment_link_email(
+                recipient_email=recipient_email,
+                client_name=(lead.first_name or "").strip() or recipient_email,
+                program_title=service.title,
+                amount_with_currency=amount_with_currency,
+                payment_url=payment_url,
+                sales_user=request.user,
             )
-            if sent != 1:
-                raise RuntimeError(f"send_mail() returned {sent}")
         except Exception as exc:
             # Surface misconfiguration that "succeeds" but doesn't actually deliver (console backend).
             logger.exception(
                 "Payment link email failed to send (backend=%s from=%s to=%s)",
                 getattr(settings, "EMAIL_BACKEND", None),
                 getattr(settings, "DEFAULT_FROM_EMAIL", None),
-                lead.email,
+                recipient_email,
             )
             return Response(
                 {

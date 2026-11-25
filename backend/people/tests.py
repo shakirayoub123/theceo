@@ -341,7 +341,16 @@ class SalesPaymentJourneyTests(TestCase):
         self.client_profile.refresh_from_db()
         self.assertEqual(self.client_profile.contract_status, "sent_signed")
         self.assertEqual(len(mail.outbox), 1)
-        self.assertIn(self.program.title, mail.outbox[0].body)
+        sent_email = mail.outbox[0]
+        self.assertIn(self.program.title, sent_email.body)
+        self.assertIn("https://buy.stripe.com/test_program", sent_email.body)
+        self.assertEqual(sent_email.to, [self.user.email])
+        self.assertEqual(sent_email.cc, [self.sales_user.email])
+        self.assertEqual(sent_email.reply_to, [self.sales_user.email])
+        self.assertEqual(len(sent_email.alternatives), 1)
+        html_body, mimetype = sent_email.alternatives[0]
+        self.assertEqual(mimetype, "text/html")
+        self.assertIn('href="https://buy.stripe.com/test_program"', html_body)
         mock_send_ops_email.assert_called_once()
 
     @patch("people.views.send_ops_email", return_value=True)

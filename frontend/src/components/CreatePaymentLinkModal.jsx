@@ -317,6 +317,14 @@ export function CreatePaymentLinkModal({
     lead?.email ||
     'Lead'
 
+  const leadEmail =
+    lead?.clientEmail ||
+    lead?.client_email ||
+    lead?.email ||
+    lead?.contact_email ||
+    lead?.primaryEmail ||
+    ''
+
   return (
     <div
       className='fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4'
@@ -334,6 +342,12 @@ export function CreatePaymentLinkModal({
             </h2>
             <p className='text-sm text-gray-600 font-exo mt-1'>
               Lead: <span className='font-semibold'>{leadDisplayName}</span>
+            </p>
+            <p className='text-sm text-gray-600 font-exo mt-1'>
+              Will be emailed to:{' '}
+              <span className='font-semibold break-all'>
+                {leadEmail || 'No email on file'}
+              </span>
             </p>
           </div>
           <button

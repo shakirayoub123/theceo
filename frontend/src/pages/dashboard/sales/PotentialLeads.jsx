@@ -166,6 +166,7 @@ export default function PotentialLeads() {
     leadsData?.map((client) => ({
       id: client.uuid,
       clientName: client.clientName,
+      clientEmail: client.clientEmail || '',
       programOfInterest: client.programOfInterest || client.raw?.programOfInterest || '',
       meetingStatus: client.meetingStatus || 'pending',
       programStatus: client.programStatus || 'unpaid',
@@ -211,6 +212,15 @@ export default function PotentialLeads() {
           data={clients}
           columns={[
             { key: 'clientName', label: 'Client Name' },
+            {
+              key: 'clientEmail',
+              label: 'Email',
+              render: (row) => (
+                <span className='text-xs text-slate-700 break-all'>
+                  {row.clientEmail || <span className='text-gray-400'>-</span>}
+                </span>
+              ),
+            },
             {
               key: 'programOfInterest',
               label: 'Program of Interest',
