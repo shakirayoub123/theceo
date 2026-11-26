@@ -12,7 +12,9 @@ const openFile = (file) => {
 const isRealProgramId = (id) => id !== null && id !== undefined && /^\d+$/.test(String(id))
 
 const iconButton =
-  'inline-flex items-center justify-center rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40'
+  'inline-flex shrink-0 items-center justify-center rounded border border-red-200 bg-white p-1 text-red-600 hover:bg-red-50 disabled:opacity-40'
+const deleteButton =
+  'inline-flex shrink-0 items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 hover:border-red-300 disabled:opacity-40'
 
 /**
  * Left-hand column: every Learning Session of the selected program (opens its
@@ -247,9 +249,9 @@ export default function LearningMaterialsRail({
                     )
                   }
                   title='Delete learning session'
-                  className={iconButton}
+                  className={deleteButton}
                 >
-                  <Trash2 className='h-4 w-4' />
+                  <Trash2 className='h-3.5 w-3.5' /> Delete
                 </button>
               )}
             </div>
@@ -261,7 +263,7 @@ export default function LearningMaterialsRail({
                 onClick={() =>
                   confirmDelete(`the PDF of "${session.title}"`, () => authService.deleteSessionFile(session.pdf.id))
                 }
-                className='mt-1 inline-flex items-center gap-1 text-[11px] text-gray-400 hover:text-red-600'
+                className='mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 hover:underline disabled:opacity-40'
               >
                 <Trash2 className='h-3 w-3' /> Remove PDF
               </button>

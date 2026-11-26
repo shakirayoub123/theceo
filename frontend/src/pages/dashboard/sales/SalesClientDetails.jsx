@@ -1,5 +1,8 @@
+import { SALES_INFLUENCER_DISPLAY } from '@/config/influencers'
 import { Chat } from '@/components/Chat'
 import { ClientDetails } from '@/components/Details'
+import ClientEditModal from '@/components/ClientEditModal'
+import { Pencil } from 'lucide-react'
 import { QuestionnaireProgressCard } from '@/components/QuestionnaireProgressCard'
 import { Meetings } from '@/components/Meetings'
 import { PermissionCard } from '@/components/PermissionCard'
@@ -30,6 +33,7 @@ export default function SalesClientDetails() {
   const { user } = useAuth()
 
   const [loading, setLoading] = useState(true)
+  const [showEditClient, setShowEditClient] = useState(false)
   const [error, setError] = useState('')
   const [clientData, setClientData] = useState(null)
   const [meetingsData, setMeetingsData] = useState([])
@@ -758,12 +762,28 @@ export default function SalesClientDetails() {
                 { label: 'Industry', value: clientData.industry },
                 {
                   label: 'Sales Influencer',
-                  value: clientData.salesInfluencer,
+                  value: SALES_INFLUENCER_DISPLAY,
                 },
               ]}
               title='CLIENT DETAILS'
+              action={
+                <button
+                  type='button'
+                  onClick={() => setShowEditClient(true)}
+                  className='inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50'
+                >
+                  <Pencil className='h-3.5 w-3.5' aria-hidden='true' />
+                  Edit
+                </button>
+              }
             />
           )}
+          <ClientEditModal
+            isOpen={showEditClient}
+            userId={userId}
+            onClose={() => setShowEditClient(false)}
+            onSaved={() => fetchUserData()}
+          />
           <Meetings
             data={meetingsData}
             onAction={handleMeetingAction}

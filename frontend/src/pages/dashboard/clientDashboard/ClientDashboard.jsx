@@ -1,3 +1,4 @@
+import { SALES_INFLUENCER_DISPLAY, COACHING_INFLUENCERS_DISPLAY } from '@/config/influencers'
 import { MetricCard } from '@/components/MetricCard'
 import clientAPIService from '@/services/clientAPIService'
 import authService from '@/services/authService'
@@ -35,8 +36,8 @@ import BigFiveAssessmentModal from '../coaching/BigFiveAssessmentModal'
 
 const PAGE_SIZE = 8
 // Preset names shown in the top "Program 1" box (client request).
-const PRESET_SALES_INFLUENCER = 'Pete Gates'
-const PRESET_COACHING_INFLUENCERS = 'James Armstrong & Dr. Claire Keogh'
+const PRESET_SALES_INFLUENCER = SALES_INFLUENCER_DISPLAY
+const PRESET_COACHING_INFLUENCERS = COACHING_INFLUENCERS_DISPLAY
 
 const HERO_TAGLINE_OUTLINE = {
   WebkitTextStroke: '1px rgba(0, 0, 0, 0.75)',
@@ -540,6 +541,24 @@ export default function ClientDashboard() {
     const latestBookedMeeting = normalizeDashboardMeeting(
       overviewData?.latestBookedMeeting || overviewData?.latest_booked_meeting,
     )
+
+    // Same rule as the Coaching dashboard, so coach and client open the SAME
+    // meeting: the one happening now (started within the last hour), else the
+    // next scheduled one - not simply the most recently booked.
+    const cutoff = Date.now() - 60 * 60 * 1000
+    const currentOrNext = (list) =>
+      list
+        .filter((meeting) => meeting && getMeetingTimestamp(meeting) >= cutoff)
+        .sort((a, b) => getMeetingTimestamp(a) - getMeetingTimestamp(b))[0]
+    const scheduled =
+      currentOrNext(sessionsForActiveProgram) ||
+      currentOrNext([
+        ...upcomingMeetings,
+        ...(latestBookedMeeting?.id ? [latestBookedMeeting] : []),
+      ])
+    if (scheduled) return scheduled
+
+    // Nothing current or upcoming: keep the previous behaviour.
     if (latestBookedMeeting?.id) return latestBookedMeeting
 
     const sorted = [...sessionsForActiveProgram].sort(
@@ -1020,7 +1039,7 @@ export default function ClientDashboard() {
               </div>
               {discoveryCall?.salesAdvisor && (
                 <p className='mt-2 text-sm text-gray-600'>
-                  Sales Influencer: {discoveryCall.salesAdvisor}
+                  Sales Influencer: {PRESET_SALES_INFLUENCER}
                 </p>
               )}
               <div className='mt-4'>

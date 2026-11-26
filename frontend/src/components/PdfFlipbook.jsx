@@ -221,7 +221,7 @@ export default function PdfFlipbook({ fileUrl }) {
                         onClick={goToPreviousPage}
                         disabled={pageNumber <= 1}
                         aria-label="Previous newsletter page"
-                        className="w-8 h-8 rounded-full border border-gray-300 bg-white flex items-center justify-center disabled:opacity-40 hover:border-[#F6B72D] transition-colors"
+                        className="w-8 h-8 rounded-full border border-[#F6B72D] bg-[#F6B72D] text-[#000023] flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#e6a02a] hover:border-[#e6a02a] disabled:hover:bg-[#F6B72D] disabled:hover:border-[#F6B72D] transition-colors"
                     >
                         <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -236,7 +236,7 @@ export default function PdfFlipbook({ fileUrl }) {
                         onClick={goToNextPage}
                         disabled={pageNumber >= numPages}
                         aria-label="Next newsletter page"
-                        className="w-8 h-8 rounded-full border border-gray-300 bg-white flex items-center justify-center disabled:opacity-40 hover:border-[#F6B72D] transition-colors"
+                        className="w-8 h-8 rounded-full border border-[#F6B72D] bg-[#F6B72D] text-[#000023] flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#e6a02a] hover:border-[#e6a02a] disabled:hover:bg-[#F6B72D] disabled:hover:border-[#F6B72D] transition-colors"
                     >
                         <ChevronRight className="w-4 h-4" />
                     </button>

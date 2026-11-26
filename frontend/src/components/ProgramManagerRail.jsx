@@ -60,7 +60,7 @@ export default function ProgramManagerRail({ programs, activeId, onSelect, onCha
         'Enrolled clients and payments are kept, and you can restore it later from "Removed programs".',
     )
     if (!ok) return
-    const result = await run(() => authService.archiveCoachProgram(program.id), 'Program removed.')
+    const result = await run(() => authService.archiveCoachProgram(program.id), 'Program deleted.')
     if (result) {
       await onChanged?.()
       if (archived !== null) loadArchived()
@@ -167,10 +167,10 @@ export default function ProgramManagerRail({ programs, activeId, onSelect, onCha
                     type='button'
                     disabled={busy}
                     onClick={() => remove(program)}
-                    title='Remove program'
-                    className='m-2 rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40'
+                    title='Delete program'
+                    className='m-2 inline-flex shrink-0 items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 hover:border-red-300 disabled:opacity-40'
                   >
-                    <Trash2 className='h-4 w-4' />
+                    <Trash2 className='h-3.5 w-3.5' /> Delete
                   </button>
                 )}
               </div>

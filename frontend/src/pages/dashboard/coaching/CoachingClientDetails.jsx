@@ -1,3 +1,4 @@
+import { SALES_INFLUENCER_DISPLAY } from '@/config/influencers'
 import { Chat } from '@/components/Chat'
 import { ClientDetails } from '@/components/Details'
 import { FormAnswersCard } from '@/components/FormAnswersCard'
@@ -300,7 +301,7 @@ const CoachingClientDetails = () => {
         { label: 'Email', value: clientData.client.email },
         {
           label: 'Sales Influencer',
-          value: clientData.client.sales_influencer_assigned || 'N/A',
+          value: SALES_INFLUENCER_DISPLAY,
         },
       ]
     : []

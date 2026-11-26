@@ -1020,6 +1020,64 @@ class AuthService {
     return this.handleResponse(response)
   }
 
+  // Edit one referral fee's rate (%) and/or amount; status is left unchanged.
+  async updateReferralFee(feeId, { feePercent, feeAmount }) {
+    const body = {}
+    if (feePercent !== undefined) body.feePercent = feePercent
+    if (feeAmount !== undefined) body.feeAmount = feeAmount
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/lms/admin/referral-fees/${feeId}/`,
+      {
+        method: 'PATCH',
+        headers: { ...this.getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    )
+    return this.handleResponse(response)
+  }
+
+  // ---- Edit client contact details (admin / assigned sales) ----
+  async getClientEditDetails(userId) {
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/people/clients/${userId}/edit/`,
+      { method: 'GET', headers: this.getAuthHeaders() },
+    )
+    return this.handleResponse(response)
+  }
+
+  async updateClientDetails(userId, payload) {
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/people/clients/${userId}/edit/`,
+      {
+        method: 'PATCH',
+        headers: { ...this.getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+    )
+    return this.handleResponse(response)
+  }
+
+  async resendClientLogin(userId) {
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/people/clients/${userId}/resend-login/`,
+      { method: 'POST', headers: this.getAuthHeaders() },
+    )
+    return this.handleResponse(response)
+  }
+
+  // Edit the Referrals Management page description (empty string = default text).
+  async updateReferralPageText(introText) {
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/lms/admin/referrals/page-text/`,
+      {
+        method: 'PUT',
+        headers: { ...this.getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ introText }),
+      },
+    )
+    return this.handleResponse(response)
+  }
+
   // Get Referral Details (Admin)
   async getAdminReferralDetails(referralId) {
     const response = await this.fetchWithCredentials(

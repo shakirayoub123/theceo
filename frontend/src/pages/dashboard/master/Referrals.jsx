@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MetricCard } from '@/components/MetricCard'
 import { Input } from '@/components/ui/input'
-import { Search } from 'lucide-react'
+import { Ban, Check, Pencil, RotateCcw, Search, X } from 'lucide-react'
 import authService from '@/services/authService'
 
 const money = (value, currency = 'usd') => {
@@ -44,6 +44,24 @@ const sectionHeader =
   'px-4 py-3 border-b border-black/10 bg-[#F6B72D] text-sm font-extrabold uppercase tracking-wide text-black'
 const thClass = 'px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500'
 const tdClass = 'px-3 py-2 text-sm text-gray-800 align-top'
+const feeTh =
+  'px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 whitespace-nowrap'
+const feeTd = 'px-4 py-3 text-sm text-gray-800 align-middle'
+const actionButton =
+  'inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+
+const formatPercent = (value) =>
+  `${Number(value || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
+
+// Plain-text version of the built-in description, used to prefill the editor.
+const DEFAULT_INTRO_TEXT =
+  "When a referred client's program payment is confirmed, the referrer earns a fee on the total " +
+  'price paid for that program: 10% for TCI referrals and 15% for business referral partners. ' +
+  'Sales and Coaching can also add referrals from their Client Referrals tab (same percentages). ' +
+  'Mark each fee paid once the referrer has been paid.'
+
+const smallButton =
+  'rounded-md border border-gray-300 px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50'
 
 // authService copies the API's error body onto the thrown Error.
 const getErrorMessage = (err, fallback) => {
@@ -68,6 +86,9 @@ export default function Referrals() {
     referralCode: '',
   })
   const [linkForm, setLinkForm] = useState({ clientUserId: '', partnerId: '' })
+  const [editingIntro, setEditingIntro] = useState(false)
+  const [introDraft, setIntroDraft] = useState('')
+  const [feeEdit, setFeeEdit] = useState(null) // { fee, percent, amount }
 
   const load = useCallback(async () => {
     try {
@@ -149,21 +170,59 @@ export default function Referrals() {
     )
   }
 
-  const setFeeAmount = (fee) => {
-    const entered = window.prompt(
-      `Set the referral fee for ${fee.clientName} (${fee.program || 'program'}) in USD:`,
-      fee.feeAmount,
-    )
-    if (entered === null) return
-    const amount = Number(entered)
-    if (!Number.isFinite(amount) || amount < 0) {
-      setNotice('Error: enter a valid amount.')
+  const openFeeEdit = (fee) =>
+    setFeeEdit({
+      fee,
+      percent: String(Number(fee.feePercent || 0)),
+      amount: Number(fee.feeAmount || 0).toFixed(2),
+    })
+
+  // Changing the rate recalculates the amount; the amount can still be overridden.
+  const handleFeePercentChange = (value) =>
+    setFeeEdit((current) => {
+      const percent = Number(value)
+      const amount =
+        value !== '' && Number.isFinite(percent)
+          ? ((Number(current.fee.amountPaid || 0) * percent) / 100).toFixed(2)
+          : current.amount
+      return { ...current, percent: value, amount }
+    })
+
+  const handleSaveFeeEdit = async (event) => {
+    event.preventDefault()
+    const { fee, percent, amount } = feeEdit
+    const percentValue = Number(percent)
+    const amountValue = Number(amount)
+    if (percent === '' || !Number.isFinite(percentValue) || percentValue < 0 || percentValue > 100) {
+      setNotice('Error: rate must be between 0 and 100.')
       return
     }
-    runAction(
-      () => authService.setReferralFeeStatus(fee.id, fee.status, undefined, amount.toFixed(2)),
-      `Fee for ${fee.clientName} set to ${money(amount, fee.currency)}.`,
+    if (amount === '' || !Number.isFinite(amountValue) || amountValue < 0) {
+      setNotice('Error: enter a valid fee amount.')
+      return
+    }
+    const ok = await runAction(
+      () =>
+        authService.updateReferralFee(fee.id, {
+          feePercent: percentValue,
+          feeAmount: amountValue.toFixed(2),
+        }),
+      `Fee for ${fee.clientName} updated to ${percentValue}% - ${money(amountValue, fee.currency)}.`,
     )
+    if (ok) setFeeEdit(null)
+  }
+
+  const startIntroEdit = () => {
+    setIntroDraft(data?.introText || DEFAULT_INTRO_TEXT)
+    setEditingIntro(true)
+  }
+
+  const saveIntro = async (text) => {
+    const ok = await runAction(
+      () => authService.updateReferralPageText(text),
+      text ? 'Page text updated.' : 'Page text reset to default.',
+    )
+    if (ok) setEditingIntro(false)
   }
 
   const togglePartnerActive = (partner) =>
@@ -217,13 +276,70 @@ export default function Referrals() {
       <h2 className='text-xl font-semibold uppercase text-gray-900 mb-2 tracking-wide'>
         Referrals Management
       </h2>
-      <p className='text-sm text-gray-600 mb-6 font-exo max-w-3xl'>
-        When a referred client&apos;s program payment is confirmed, the referrer earns a fee on
-        the total price paid for that program: <strong>10% for TCI referrals</strong> and{' '}
-        <strong>15% for business referral partners</strong>. Sales and Coaching can also add
-        referrals from their <strong>Client Referrals</strong> tab (same percentages). Mark each fee
-        paid once the referrer has been paid.
-      </p>
+      {editingIntro ? (
+        <div className='mb-6 max-w-3xl'>
+          <textarea
+            value={introDraft}
+            onChange={(e) => setIntroDraft(e.target.value)}
+            rows={5}
+            maxLength={5000}
+            className={fieldClass}
+            aria-label='Referrals page description'
+          />
+          <div className='mt-2 flex flex-wrap gap-2'>
+            <button
+              type='button'
+              disabled={busy || !introDraft.trim()}
+              onClick={() => saveIntro(introDraft.trim())}
+              className={primaryButton}
+            >
+              Save text
+            </button>
+            <button
+              type='button'
+              disabled={busy}
+              onClick={() => setEditingIntro(false)}
+              className={smallButton}
+            >
+              Cancel
+            </button>
+            {data?.introText && (
+              <button
+                type='button'
+                disabled={busy}
+                onClick={() => saveIntro('')}
+                className={smallButton}
+              >
+                Reset to default
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className='mb-6 flex max-w-3xl items-start gap-3'>
+          {data?.introText ? (
+            <p className='text-sm text-gray-600 font-exo whitespace-pre-line'>{data.introText}</p>
+          ) : (
+            <p className='text-sm text-gray-600 font-exo'>
+              When a referred client&apos;s program payment is confirmed, the referrer earns a fee
+              on the total price paid for that program: <strong>10% for TCI referrals</strong> and{' '}
+              <strong>15% for business referral partners</strong>. Sales and Coaching can also add
+              referrals from their <strong>Client Referrals</strong> tab (same percentages). Mark
+              each fee paid once the referrer has been paid.
+            </p>
+          )}
+          {data?.introTextEditable && (
+            <button
+              type='button'
+              onClick={startIntroEdit}
+              className={`${smallButton} inline-flex shrink-0 items-center gap-1`}
+            >
+              <Pencil className='h-3 w-3' aria-hidden='true' />
+              Edit
+            </button>
+          )}
+        </div>
+      )}
 
       {setupRequired && (
         <div className='mb-6 rounded-lg border-2 border-amber-300 bg-amber-50 px-4 py-3 text-sm font-exo text-amber-900'>
@@ -285,59 +401,69 @@ export default function Referrals() {
           <table className='min-w-full divide-y divide-gray-100'>
             <thead>
               <tr>
-                <th className={thClass}>Referrer</th>
-                <th className={thClass}>Client</th>
-                <th className={thClass}>Program</th>
-                <th className={thClass}>Price Paid</th>
-                <th className={thClass}>Rate</th>
-                <th className={thClass}>Fee</th>
-                <th className={thClass}>Status</th>
-                <th className={thClass}>Actions</th>
+                <th className={feeTh}>Referrer</th>
+                <th className={feeTh}>Client</th>
+                <th className={feeTh}>Program</th>
+                <th className={feeTh}>Price Paid</th>
+                <th className={feeTh}>Rate</th>
+                <th className={feeTh}>Fee</th>
+                <th className={feeTh}>Status</th>
+                <th className={feeTh}>Actions</th>
               </tr>
             </thead>
             <tbody className='divide-y divide-gray-100'>
               {visibleFees.length ? (
                 visibleFees.map((fee) => (
-                  <tr key={fee.id}>
-                    <td className={tdClass}>
-                      <p className='font-semibold'>{fee.partnerName}</p>
+                  <tr key={fee.id} className='hover:bg-gray-50/60'>
+                    <td className={feeTd}>
+                      <p className='font-semibold whitespace-nowrap'>{fee.partnerName}</p>
                       <span
-                        className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${TYPE_STYLES[fee.partnerType] || ''}`}
+                        className={`mt-1 inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${TYPE_STYLES[fee.partnerType] || ''}`}
                       >
                         {TYPE_LABELS[fee.partnerType] || 'TCI referral'}
                       </span>
                     </td>
-                    <td className={tdClass}>
-                      <p className='font-semibold'>{fee.clientName}</p>
+                    <td className={feeTd}>
+                      <p className='font-semibold whitespace-nowrap'>{fee.clientName}</p>
                       <p className='text-xs text-gray-500'>{fee.clientEmail}</p>
                     </td>
-                    <td className={tdClass}>{fee.program || '-'}</td>
-                    <td className={tdClass}>{money(fee.amountPaid, fee.currency)}</td>
-                    <td className={tdClass}>{fee.feeLabel || `${fee.feePercent}%`}</td>
-                    <td className={`${tdClass} font-bold`}>{money(fee.feeAmount, fee.currency)}</td>
-                    <td className={tdClass}>
+                    <td className={`${feeTd} min-w-[160px]`}>{fee.program || '-'}</td>
+                    <td className={`${feeTd} whitespace-nowrap`}>
+                      {money(fee.amountPaid, fee.currency)}
+                    </td>
+                    <td className={`${feeTd} whitespace-nowrap`}>
+                      <p className='font-semibold'>{formatPercent(fee.feePercent)}</p>
+                      <p className='text-xs text-gray-500'>
+                        {fee.feeLabel === 'Custom amount' ? 'Custom amount' : 'of price paid'}
+                      </p>
+                    </td>
+                    <td className={`${feeTd} whitespace-nowrap font-bold`}>
+                      {money(fee.feeAmount, fee.currency)}
+                    </td>
+                    <td className={feeTd}>
                       <span
-                        className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold capitalize ${STATUS_STYLES[fee.status] || ''}`}
+                        className={`inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${STATUS_STYLES[fee.status] || ''}`}
                       >
                         {fee.status === 'pending' ? 'Pending payout' : fee.status}
                       </span>
                       {fee.status === 'paid' && (
-                        <p className='mt-1 text-xs text-gray-500'>
+                        <p className='mt-1 whitespace-nowrap text-xs text-gray-500'>
                           {formatDate(fee.paidAt)}
                           {fee.payoutNote ? ` · ${fee.payoutNote}` : ''}
                         </p>
                       )}
                     </td>
-                    <td className={tdClass}>
-                      <div className='flex flex-wrap gap-2'>
-                        {fee.status === 'pending' && (
+                    <td className={feeTd}>
+                      <div className='flex items-center gap-1.5'>
+                        {fee.status !== 'void' && (
                           <button
                             type='button'
                             disabled={busy}
-                            onClick={() => setFeeAmount(fee)}
-                            className='rounded-md border border-gray-300 px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50'
+                            onClick={() => openFeeEdit(fee)}
+                            className={`${actionButton} border border-gray-300 bg-white text-gray-700 hover:bg-gray-50`}
                           >
-                            Set amount
+                            <Pencil className='h-3.5 w-3.5' aria-hidden='true' />
+                            Edit
                           </button>
                         )}
                         {fee.status !== 'paid' && (
@@ -345,8 +471,9 @@ export default function Referrals() {
                             type='button'
                             disabled={busy}
                             onClick={() => setFeeStatus(fee, 'paid')}
-                            className='rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50'
+                            className={`${actionButton} border border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700`}
                           >
+                            <Check className='h-3.5 w-3.5' aria-hidden='true' />
                             Mark paid
                           </button>
                         )}
@@ -355,8 +482,9 @@ export default function Referrals() {
                             type='button'
                             disabled={busy}
                             onClick={() => setFeeStatus(fee, 'pending')}
-                            className='rounded-md border border-gray-300 px-2.5 py-1 text-xs font-semibold hover:bg-gray-50 disabled:opacity-50'
+                            className={`${actionButton} border border-gray-300 bg-white text-gray-700 hover:bg-gray-50`}
                           >
+                            <RotateCcw className='h-3.5 w-3.5' aria-hidden='true' />
                             Reopen
                           </button>
                         )}
@@ -365,8 +493,9 @@ export default function Referrals() {
                             type='button'
                             disabled={busy}
                             onClick={() => setFeeStatus(fee, 'void')}
-                            className='rounded-md border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50'
+                            className={`${actionButton} border border-red-200 bg-white text-red-600 hover:bg-red-50`}
                           >
+                            <Ban className='h-3.5 w-3.5' aria-hidden='true' />
                             Void
                           </button>
                         )}
@@ -612,6 +741,89 @@ export default function Referrals() {
           </table>
         </div>
       </div>
+
+      {feeEdit && (
+        <div
+          className='fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4'
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !busy) setFeeEdit(null)
+          }}
+        >
+          <form
+            onSubmit={handleSaveFeeEdit}
+            className='w-full max-w-md overflow-hidden rounded-xl border-2 border-[#F6B72D] bg-white shadow-2xl'
+          >
+            <div className={`${sectionHeader} flex items-center justify-between`}>
+              <span>Edit Referral Fee</span>
+              <button
+                type='button'
+                onClick={() => setFeeEdit(null)}
+                disabled={busy}
+                aria-label='Close'
+                className='rounded-full p-1 hover:bg-black/10'
+              >
+                <X className='h-4 w-4' />
+              </button>
+            </div>
+            <div className='space-y-4 p-5 font-exo'>
+              <div className='text-sm text-gray-700'>
+                <p>
+                  <span className='font-semibold'>{feeEdit.fee.partnerName}</span> for{' '}
+                  <span className='font-semibold'>{feeEdit.fee.clientName}</span>
+                </p>
+                <p className='text-xs text-gray-500'>
+                  {feeEdit.fee.program || 'Program'} - price paid{' '}
+                  {money(feeEdit.fee.amountPaid, feeEdit.fee.currency)}
+                </p>
+              </div>
+              <label className='block text-xs font-semibold text-gray-600'>
+                Rate (%)
+                <input
+                  type='number'
+                  min='0'
+                  max='100'
+                  step='0.01'
+                  required
+                  value={feeEdit.percent}
+                  onChange={(e) => handleFeePercentChange(e.target.value)}
+                  className={`${fieldClass} mt-1`}
+                />
+              </label>
+              <label className='block text-xs font-semibold text-gray-600'>
+                Fee amount ({String(feeEdit.fee.currency || 'usd').toUpperCase()})
+                <input
+                  type='number'
+                  min='0'
+                  step='0.01'
+                  required
+                  value={feeEdit.amount}
+                  onChange={(e) => setFeeEdit({ ...feeEdit, amount: e.target.value })}
+                  className={`${fieldClass} mt-1`}
+                />
+              </label>
+              <p className='text-xs text-gray-500'>
+                Changing the rate recalculates the amount from the price paid. You can then
+                override the amount if needed. The fee&apos;s status
+                {feeEdit.fee.status === 'paid' ? ', paid date and payout note' : ''} stay the
+                same.
+              </p>
+              <div className='flex justify-end gap-2'>
+                <button
+                  type='button'
+                  onClick={() => setFeeEdit(null)}
+                  disabled={busy}
+                  className={smallButton}
+                >
+                  Cancel
+                </button>
+                <button type='submit' disabled={busy} className={primaryButton}>
+                  Save changes
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   )
 }

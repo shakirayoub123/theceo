@@ -13,7 +13,13 @@ from rest_framework.views import APIView
 
 from accounts.permissions import IsAdmin
 
-from .models import ClientReferral, Referral, ReferralFee, ReferralPartner
+from .models import (
+    ClientReferral,
+    Referral,
+    ReferralFee,
+    ReferralPageSettings,
+    ReferralPartner,
+)
 from .referrals import record_fees_for_existing_payments, referral_tables_ready
 
 User = get_user_model()
@@ -24,6 +30,37 @@ SETUP_MESSAGE = (
     "Referral fees are not set up in this database yet. "
     "Run 'python manage.py migrate' (applies lms 0037 and 0038) to enable them."
 )
+
+
+INTRO_TEXT_MAX_LENGTH = 5000
+_page_settings_ready_cache = {"ready": False}
+
+
+def _page_settings_ready():
+    """False until migration lms 0039 (ReferralPageSettings) is applied."""
+    if _page_settings_ready_cache["ready"]:
+        return True
+    from django.db import connection
+
+    try:
+        ready = ReferralPageSettings._meta.db_table in connection.introspection.table_names()
+    except Exception:
+        return False
+    _page_settings_ready_cache["ready"] = ready
+    return ready
+
+
+def _intro_text():
+    if not _page_settings_ready():
+        return ""
+    return (
+        ReferralPageSettings.objects.filter(pk=1).values_list("intro_text", flat=True).first()
+        or ""
+    )
+
+
+def _percent_label(rate):
+    return f"{float(rate * 100):g}% of program price"
 
 
 def _setup_required_response():
@@ -111,6 +148,8 @@ class AdminReferralsView(APIView):
                 {
                     "setupRequired": True,
                     "message": SETUP_MESSAGE,
+                    "introText": _intro_text(),
+                    "introTextEditable": _page_settings_ready(),
                     "totalUsersViaReferrals": Referral.objects.filter(is_converted=True).count(),
                     "referrals": [],
                     "partners": [],
@@ -154,6 +193,8 @@ class AdminReferralsView(APIView):
 
         return Response(
             {
+                "introText": _intro_text(),
+                "introTextEditable": _page_settings_ready(),
                 # Kept for backwards compatibility with existing dashboard stats.
                 "totalUsersViaReferrals": Referral.objects.filter(is_converted=True).count()
                 + referrals.count(),
@@ -324,4 +365,100 @@ class AdminReferralFeeStatusView(APIView):
                 return Response({"error": "feeAmount cannot be negative."}, status=status.HTTP_400_BAD_REQUEST)
             fee.fee_amount = amount
         fee.save()
+        return Response(_fee_data(fee), status=status.HTTP_200_OK)
+
+
+class AdminReferralPageTextView(APIView):
+    """PUT /api/lms/admin/referrals/page-text/ - edit the Referrals page description.
+
+    Body: {"introText": "<text>"}. An empty string restores the default text.
+    """
+
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def put(self, request):
+        if not _page_settings_ready():
+            return Response(
+                {
+                    "error": "Editable page text is not set up in this database yet. "
+                    "Run 'python manage.py migrate' (applies lms 0039)."
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        text = request.data.get("introText")
+        if text is None or not isinstance(text, str):
+            return Response({"error": "introText is required."}, status=status.HTTP_400_BAD_REQUEST)
+        text = text.strip()
+        if len(text) > INTRO_TEXT_MAX_LENGTH:
+            return Response(
+                {"error": f"Text must be {INTRO_TEXT_MAX_LENGTH} characters or fewer."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        settings_row = ReferralPageSettings.load()
+        settings_row.intro_text = text
+        settings_row.updated_by = request.user
+        settings_row.save()
+        return Response({"introText": settings_row.intro_text}, status=status.HTTP_200_OK)
+
+
+class AdminReferralFeeDetailView(APIView):
+    """PATCH /api/lms/admin/referral-fees/<id>/ - edit one fee's rate and/or amount.
+
+    Body: {"feePercent": <0-100>, "feeAmount": <number>} (either or both).
+    Only the rate, amount and label change; status, paid date and payout note
+    are left untouched. If only feePercent is sent, the amount is recalculated
+    from the price paid.
+    """
+
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def patch(self, request, fee_id):
+        if not referral_tables_ready():
+            return _setup_required_response()
+        fee = get_object_or_404(ReferralFee, id=fee_id)
+        if fee.status == "void":
+            return Response(
+                {"error": "This fee is void. Reopen it before editing."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_percent = request.data.get("feePercent")
+        raw_amount = request.data.get("feeAmount")
+        if raw_percent in (None, "") and raw_amount in (None, ""):
+            return Response(
+                {"error": "Send feePercent and/or feeAmount."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        rate = fee.fee_rate
+        if raw_percent not in (None, ""):
+            try:
+                percent = Decimal(str(raw_percent))
+            except Exception:
+                return Response({"error": "feePercent must be a number."}, status=status.HTTP_400_BAD_REQUEST)
+            if not percent.is_finite() or percent < 0 or percent > 100:
+                return Response(
+                    {"error": "feePercent must be between 0 and 100."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            rate = (percent / Decimal("100")).quantize(Decimal("0.0001"))
+
+        if raw_amount not in (None, ""):
+            try:
+                amount = Decimal(str(raw_amount))
+            except Exception:
+                return Response({"error": "feeAmount must be a number."}, status=status.HTTP_400_BAD_REQUEST)
+            if not amount.is_finite() or amount < 0:
+                return Response({"error": "feeAmount cannot be negative."}, status=status.HTTP_400_BAD_REQUEST)
+            if amount >= Decimal("100000000"):
+                return Response({"error": "feeAmount is too large."}, status=status.HTTP_400_BAD_REQUEST)
+            amount = amount.quantize(Decimal("0.01"))
+        else:
+            amount = (fee.amount_paid * rate).quantize(Decimal("0.01"))
+
+        calculated = (fee.amount_paid * rate).quantize(Decimal("0.01"))
+        fee.fee_rate = rate
+        fee.fee_amount = amount
+        fee.fee_label = _percent_label(rate) if amount == calculated else "Custom amount"
+        fee.save(update_fields=["fee_rate", "fee_amount", "fee_label"])
         return Response(_fee_data(fee), status=status.HTTP_200_OK)

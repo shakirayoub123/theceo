@@ -1,6 +1,7 @@
 import { LiveTranscript } from '@/components/LiveTranscript'
 import DailyMeetingRoom from '@/components/DailyMeetingRoom'
 import MeetingClientInfo from '@/components/MeetingClientInfo'
+import MeetingTimeNotice from '@/components/MeetingTimeNotice'
 import { PrivateNotes } from '@/components/PrivateNotes'
 import { MeetingProvider } from '@/contexts/MeetingProvider'
 import { useMeetingContext } from '@/contexts/useMeetingContext'
@@ -210,6 +211,7 @@ const CoachingMeetingContent = ({ meetingId }) => {
           <MeetingClientInfo meetingId={meetingId} />
         </div>
         <div className='col-span-12 lg:col-span-12 flex flex-col'>
+          <MeetingTimeNotice meetingDetails={meetingDetails} />
           <DailyMeetingRoom
             meetingId={meetingId}
             roomUrl={roomUrl}

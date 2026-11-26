@@ -158,6 +158,12 @@ const DailyPrebuiltMeeting = ({ roomUrl, token }) => {
           console.log('[DailyPrebuiltMeeting] Joined meeting:', event)
           // Keeps the session alive while documents are opened elsewhere.
           startMeetingPresence()
+          // Show the in-call chat beside the video straight away (both coach and client).
+          try {
+            callFrame.setSidebarView('chat')
+          } catch (err) {
+            console.warn('[DailyPrebuiltMeeting] Could not open chat panel:', err)
+          }
         })
         .on('left-meeting', (event) => {
           console.log('[DailyPrebuiltMeeting] Left meeting:', event)

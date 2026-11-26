@@ -1,3 +1,4 @@
+import { SALES_INFLUENCER_DISPLAY, COACHING_INFLUENCERS_DISPLAY } from '@/config/influencers'
 import { useState, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Clock, User, Briefcase, Calendar as CalendarIcon, Tag, Info } from 'lucide-react'
@@ -731,7 +732,7 @@ export function CalendarComponent({
                     <div className='flex items-start justify-between gap-2 py-0.5 border-b border-gray-50'>
                       <span className='text-gray-500 font-medium shrink-0'>Coaches:</span>
                       <span className='font-medium text-gray-800 text-right truncate max-w-[170px]'>
-                        {coaches}
+                        {COACHING_INFLUENCERS_DISPLAY}
                       </span>
                     </div>
                   )}
@@ -739,7 +740,7 @@ export function CalendarComponent({
                     <div className='flex items-start justify-between gap-2 py-0.5 border-b border-gray-50'>
                       <span className='text-gray-500 font-medium shrink-0'>Sales Influencer:</span>
                       <span className='font-medium text-gray-800 text-right truncate max-w-[170px]'>
-                        {salesperson}
+                        {SALES_INFLUENCER_DISPLAY}
                       </span>
                     </div>
                   )}
@@ -868,13 +869,13 @@ export function CalendarComponent({
                     {coaches && (
                       <div className='flex justify-between gap-2'>
                         <span className='font-semibold text-gray-500'>Coaches:</span>
-                        <span className='font-medium text-gray-800 text-right max-w-[170px]'>{coaches}</span>
+                        <span className='font-medium text-gray-800 text-right max-w-[170px]'>{COACHING_INFLUENCERS_DISPLAY}</span>
                       </div>
                     )}
                     {salesperson && (
                       <div className='flex justify-between gap-2'>
                         <span className='font-semibold text-gray-500'>Sales Influencer:</span>
-                        <span className='font-medium text-gray-800 text-right max-w-[170px]'>{salesperson}</span>
+                        <span className='font-medium text-gray-800 text-right max-w-[170px]'>{SALES_INFLUENCER_DISPLAY}</span>
                       </div>
                     )}
                     <div className='flex justify-between gap-2'>

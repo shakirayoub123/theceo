@@ -1,3 +1,4 @@
+import { SALES_INFLUENCER_DISPLAY, COACHING_INFLUENCERS_DISPLAY } from '@/config/influencers'
 import { useState, useEffect, useMemo } from 'react'
 import { MetricCard } from '@/components/MetricCard'
 import authService from '@/services/authService'
@@ -43,8 +44,8 @@ import { BIG_FIVE_ASSESSMENT_DATA } from '@/data/bigFiveAssessmentData'
 
 const PAGE_SIZE = 8
 // Preset names for the top "Program 1" box (same as the client dashboard).
-const PRESET_SALES_INFLUENCER = 'Pete Gates'
-const PRESET_COACHING_INFLUENCERS = 'James Armstrong & Dr. Claire Keogh'
+const PRESET_SALES_INFLUENCER = SALES_INFLUENCER_DISPLAY
+const PRESET_COACHING_INFLUENCERS = COACHING_INFLUENCERS_DISPLAY
 
 const HERO_TAGLINE_OUTLINE = {
   WebkitTextStroke: '1px rgba(0, 0, 0, 0.75)',
@@ -236,6 +237,48 @@ export default function CoachingDashboard() {
 
     fetchDashboardData()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep "Join Meeting" pointing at the right meeting: quietly re-read the
+  // meetings list every minute and when the coach returns to this tab, so a
+  // meeting booked after the page was opened is picked up.
+  useEffect(() => {
+    let cancelled = false
+    const refreshMeetings = async () => {
+      try {
+        const now = new Date()
+        const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+        const [thisMonth, followingMonth] = await Promise.all([
+          authService.getCoachingCalendar({
+            year: now.getFullYear(),
+            month: now.getMonth() + 1,
+          }),
+          authService.getCoachingCalendar({
+            year: nextMonth.getFullYear(),
+            month: nextMonth.getMonth() + 1,
+          }),
+        ])
+        if (!cancelled) {
+          setUpcomingMeetings(
+            extractUpcomingMeetings(mergeCalendarMonths(thisMonth, followingMonth)),
+          )
+        }
+      } catch (error) {
+        console.warn('Background meetings refresh failed:', error)
+      }
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshMeetings()
+    }
+    const timer = setInterval(refreshMeetings, 60 * 1000)
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', refreshMeetings)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', refreshMeetings)
+    }
+  }, [])
 
   const extractUpcomingMeetings = (calendarData) => {
     const calendar = calendarData?.meetings || calendarData
@@ -433,11 +476,15 @@ export default function CoachingDashboard() {
   }, [activeProgram, upcomingMeetings])
 
   const nextMeeting = useMemo(() => {
-    const sorted = [...sessionsForActiveProgram].sort(
-      (a, b) => a.dateTime - b.dateTime,
-    )
-    if (sorted.length) return sorted[0]
-    return [...upcomingMeetings].sort((a, b) => a.dateTime - b.dateTime)[0]
+    // The list holds the whole month (past meetings too). "Join" should open the
+    // meeting happening now (started within the last hour) or the next one -
+    // never an old meeting.
+    const cutoff = Date.now() - 60 * 60 * 1000
+    const current = (list) =>
+      [...list]
+        .filter((meeting) => meeting.dateTime && meeting.dateTime.getTime() >= cutoff)
+        .sort((a, b) => a.dateTime - b.dateTime)[0]
+    return current(sessionsForActiveProgram) || current(upcomingMeetings) || null
   }, [sessionsForActiveProgram, upcomingMeetings])
 
   const totalPages = Math.max(1, Math.ceil(upcomingMeetings.length / PAGE_SIZE))

@@ -180,6 +180,16 @@ urlpatterns = [
         referral_admin_views.AdminReferralFeeStatusView.as_view(),
         name="admin-referral-fee-status",
     ),
+    path(
+        "admin/referral-fees/<int:fee_id>/",
+        referral_admin_views.AdminReferralFeeDetailView.as_view(),
+        name="admin-referral-fee-detail",
+    ),
+    path(
+        "admin/referrals/page-text/",
+        referral_admin_views.AdminReferralPageTextView.as_view(),
+        name="admin-referral-page-text",
+    ),
     # Client-facing APIs
     path("ebooks/all/", views.EbooksListView.as_view(), name="ebooks-all"),
     path(

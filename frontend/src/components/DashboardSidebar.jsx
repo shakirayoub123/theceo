@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import { confirmLeaveMeeting } from '@/lib/activeMeeting'
+import { confirmLeaveMeeting, isInMeetingThisTab } from '@/lib/activeMeeting'
 import { Button } from './ui/button'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -66,6 +66,12 @@ export function DashboardSidebar({
               )}
               onClick={() => {
                 const isLogout = /logout/i.test(String(item.href || item.label))
+                // During a video call, open Chat in a new tab so the call keeps running.
+                if (item.label === 'Chat' && isInMeetingThisTab()) {
+                  window.open(item.href, '_blank', 'noopener')
+                  if (onItemClick) onItemClick(item)
+                  return
+                }
                 if (!isLogout && !confirmLeaveMeeting()) return
                 navigate(item.href)
                 if (onItemClick) onItemClick(item)

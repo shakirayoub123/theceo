@@ -1,5 +1,7 @@
 import { Chat } from '@/components/Chat'
 import { ClientDetails } from '@/components/Details'
+import ClientEditModal from '@/components/ClientEditModal'
+import { Pencil } from 'lucide-react'
 import { FormAnswersCard } from '@/components/FormAnswersCard'
 import { Meetings } from '@/components/Meetings'
 import { ModifyDetails } from '@/components/ModifyDetails'
@@ -15,6 +17,7 @@ export default function UserDetail() {
   const { user } = useAuth()
 
   const [loading, setLoading] = useState(true)
+  const [showEditClient, setShowEditClient] = useState(false)
   const [error, setError] = useState('')
   const [clientData, setClientData] = useState(null)
   const [meetingsData, setMeetingsData] = useState([])
@@ -746,7 +749,27 @@ export default function UserDetail() {
       <div className='grid grid-cols-12 gap-6 max-w-7xl mx-auto'>
         {/* Left side (6 cols, 3 rows stacked) */}
         <div className='col-span-12 lg:col-span-6 flex flex-col gap-6'>
-          {clientData && <ClientDetails data={clientData} />}
+          {clientData && (
+            <ClientDetails
+              data={clientData}
+              action={
+                <button
+                  type='button'
+                  onClick={() => setShowEditClient(true)}
+                  className='inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50'
+                >
+                  <Pencil className='h-3.5 w-3.5' aria-hidden='true' />
+                  Edit
+                </button>
+              }
+            />
+          )}
+          <ClientEditModal
+            isOpen={showEditClient}
+            userId={userId}
+            onClose={() => setShowEditClient(false)}
+            onSaved={() => fetchUserData()}
+          />
           <Meetings
             data={meetingsData}
             onAction={handleMeetingAction}

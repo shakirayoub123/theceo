@@ -1,5 +1,6 @@
 import DailyMeetingRoom from '@/components/DailyMeetingRoom'
 import MeetingClientInfo from '@/components/MeetingClientInfo'
+import MeetingTimeNotice from '@/components/MeetingTimeNotice'
 import SalesProgramBrowser from '@/components/SalesProgramBrowser'
 import { CreatePaymentLinkModal } from '@/components/CreatePaymentLinkModal'
 import { PrivateNotes } from '@/components/PrivateNotes'
@@ -321,6 +322,9 @@ const ClientMeetingContent = ({ meetingId, meetingRole, userRole }) => {
 
       <div className='grid grid-cols-12 gap-6 max-w-7xl mx-auto'>
         <div className='col-span-12 xl:col-span-8 flex flex-col gap-6'>
+          <div>
+            <MeetingTimeNotice meetingDetails={meetingDetails} />
+          </div>
           <DailyMeetingRoom
             meetingId={meetingId}
             roomUrl={roomUrl}

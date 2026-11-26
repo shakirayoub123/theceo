@@ -77,7 +77,7 @@ export default function ClientCaseStudiesSection() {
               onClick={() => setPage((current) => Math.max(0, current - 1))}
               disabled={page === 0}
               aria-label='Show previous three case studies'
-              className='flex h-10 w-10 items-center justify-center rounded-full border border-[#0B132B]/20 bg-white text-[#0B132B] shadow-sm transition hover:border-[#F6B72D] hover:bg-[#F6B72D] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#0B132B]/20 disabled:hover:bg-white'
+              className='flex h-10 w-10 items-center justify-center rounded-full border border-[#F6B72D] bg-[#F6B72D] text-[#0B132B] shadow-sm transition hover:border-[#e6a02a] hover:bg-[#e6a02a] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#F6B72D] disabled:hover:bg-[#F6B72D]'
             >
               <ArrowLeft className='h-4 w-4' aria-hidden='true' />
             </button>
@@ -89,7 +89,7 @@ export default function ClientCaseStudiesSection() {
               onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
               disabled={page === pageCount - 1}
               aria-label='Show next three case studies'
-              className='flex h-10 w-10 items-center justify-center rounded-full border border-[#0B132B]/20 bg-white text-[#0B132B] shadow-sm transition hover:border-[#F6B72D] hover:bg-[#F6B72D] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#0B132B]/20 disabled:hover:bg-white'
+              className='flex h-10 w-10 items-center justify-center rounded-full border border-[#F6B72D] bg-[#F6B72D] text-[#0B132B] shadow-sm transition hover:border-[#e6a02a] hover:bg-[#e6a02a] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#F6B72D] disabled:hover:bg-[#F6B72D]'
             >
               <ArrowRight className='h-4 w-4' aria-hidden='true' />
             </button>

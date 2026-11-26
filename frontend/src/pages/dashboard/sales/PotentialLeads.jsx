@@ -1,3 +1,4 @@
+import { SALES_INFLUENCER_DISPLAY } from '@/config/influencers'
 import { DataTable } from '@/components/DataTable'
 import { MetricCard } from '@/components/MetricCard'
 import { Button } from '@/components/ui/button'
@@ -171,7 +172,7 @@ export default function PotentialLeads() {
       meetingStatus: client.meetingStatus || 'pending',
       programStatus: client.programStatus || 'unpaid',
       contractStatus: client.contractStatus || 'not_sent',
-      salesInfluencer: client.salesInfluencer || '-',
+      salesInfluencer: SALES_INFLUENCER_DISPLAY,
       raw: client,
     })) || []
 

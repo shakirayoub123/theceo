@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import client_edit_views, views
 
 urlpatterns = [
     path("sales/clients/", views.SalesClientsView.as_view(), name="sales-clients"),
@@ -112,6 +112,17 @@ urlpatterns = [
     # Trainer Clients URL
     path(
         "trainer/clients/", views.TrainerClientsView.as_view(), name="trainer-clients"
+    ),
+    # Admin / assigned-sales: correct a client's contact details and resend login
+    path(
+        "clients/<user_id>/edit/",
+        client_edit_views.ClientEditView.as_view(),
+        name="client-edit",
+    ),
+    path(
+        "clients/<user_id>/resend-login/",
+        client_edit_views.ClientResendLoginView.as_view(),
+        name="client-resend-login",
     ),
     # Client Dashboard API URLs
     path(

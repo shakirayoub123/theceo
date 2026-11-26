@@ -728,6 +728,35 @@ class ReferralFee(models.Model):
         return f"{self.partner.name}: {self.fee_amount} {self.currency} ({self.status})"
 
 
+class ReferralPageSettings(models.Model):
+    """Singleton: admin-editable text for the Referrals Management page.
+
+    An empty intro_text means the page shows its built-in default description.
+    """
+
+    intro_text = models.TextField(blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        verbose_name = "referral page settings"
+        verbose_name_plural = "referral page settings"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        settings, _ = cls.objects.get_or_create(pk=1)
+        return settings
+
+    def __str__(self):
+        return "Referral page settings"
+
+
 class Cart(models.Model):
     """Shopping cart for ebooks"""
 

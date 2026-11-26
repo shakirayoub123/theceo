@@ -1,3 +1,4 @@
+import { SALES_INFLUENCER_DISPLAY, COACHING_INFLUENCERS_DISPLAY } from '@/config/influencers'
 import { MetricCard } from '@/components/MetricCard'
 import { URLS } from '@/config/urls'
 import { getAssetUrl } from '@/lib/utils'
@@ -56,22 +57,6 @@ const formatTrendMonth = (monthValue) => {
   return parsed.toLocaleString('en-US', {
     month: 'long',
   })
-}
-
-const extractAdvisorNames = (advisors) => {
-  if (!Array.isArray(advisors)) return []
-  return advisors
-    .map((advisor) => {
-      if (!advisor) return ''
-      if (typeof advisor === 'string') return advisor.trim()
-      const fromName = advisor.name || advisor.full_name || advisor.fullName
-      if (fromName) return String(fromName).trim()
-      const assembled =
-        `${advisor.first_name || ''} ${advisor.last_name || ''}`.trim()
-      return assembled || advisor.username || ''
-    })
-    .map((name) => String(name || '').trim())
-    .filter(Boolean)
 }
 
 const toDateTime = (dateString, timeString) => {
@@ -312,25 +297,6 @@ export default function SalesDashboard() {
     )
   }, [sessionsForActiveProgram, upcomingMeetings])
 
-  const coachingInfluencersDisplay = useMemo(() => {
-    const fromProgram = extractAdvisorNames(activeProgram?.assignedAdvisors)
-
-    const fromMeetings = sessionsForActiveProgram
-      .flatMap((meeting) =>
-        String(meeting.advisor || '')
-          .split(',')
-          .map((name) => name.trim())
-          .filter(Boolean),
-      )
-      .filter((name, idx, arr) => arr.indexOf(name) === idx)
-
-    const names = [...fromProgram, ...fromMeetings].filter(
-      (name, idx, arr) => name && arr.indexOf(name) === idx,
-    )
-
-    return names.join(' & ') || '-'
-  }, [activeProgram?.assignedAdvisors, sessionsForActiveProgram])
-
   const salesInfluencerDisplay = useMemo(() => {
     try {
       const rawStored =
@@ -503,10 +469,10 @@ export default function SalesDashboard() {
                 {activeProgram?.name || 'Leadership Coaching Program'}
               </p>
               <p className='text-xs sm:text-sm text-white/85'>
-                Sales Influencer: {salesInfluencerDisplay}
+                Sales Influencer: {SALES_INFLUENCER_DISPLAY}
               </p>
               <p className='text-xs sm:text-sm text-white/85'>
-                Coaching Influencers: {coachingInfluencersDisplay}
+                Coaching Influencers: {COACHING_INFLUENCERS_DISPLAY}
               </p>
               <p className='text-xs sm:text-sm text-white/85'>
                 Pipeline: {totalClients} total - {activeClients} active -{' '}

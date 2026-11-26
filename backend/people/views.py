@@ -31,7 +31,7 @@ from .serializers import (
     ClientChatMessageSerializer,
     ClientChatMessageCreateSerializer,
 )
-from accounts.permissions import IsSales, IsTrainer, IsClientOrAssignedAdvisor
+from accounts.permissions import IsAdmin, IsSales, IsTrainer, IsClientOrAssignedAdvisor
 from comms.utils import (
     INFO_EMAIL,
     PAYMENT_CONFIRMATION_EMAILS,
@@ -706,7 +706,9 @@ class SalesClientsView(APIView):
         calls_pending = 0  # Placeholder - SalesCall model not implemented
         calls_scheduled = 0  # Placeholder - SalesCall model not implemented
 
-        awaiting_purchase = clients.filter(is_awaiting_purchase=True).count()
+        awaiting_purchase = clients.filter(
+            program_status="unpaid", contract_status="sent_signed"
+        ).count()
 
         response_data = {
             "callsPending": calls_pending,
@@ -833,7 +835,9 @@ class ExistingClientsView(APIView):
 
         # Calculate statistics for pending clients
         total_pending = clients.count()
-        awaiting_purchase = clients.filter(is_awaiting_purchase=True).count()
+        awaiting_purchase = clients.filter(
+            program_status="unpaid", contract_status="sent_signed"
+        ).count()
 
         response_data = {
             "totalPending": total_pending,
@@ -1589,7 +1593,9 @@ class FetchUserDetailsView(APIView):
 
 
 class UpdateUserDetailsView(APIView):
-    permission_classes = [AllowAny]
+    # Was AllowAny: anyone could change any client's email or payment status.
+    # Not used by the website; admins only.
+    permission_classes = [IsAuthenticated, IsAdmin]
 
     def put(self, request, user_uuid):
         """Update client details"""
