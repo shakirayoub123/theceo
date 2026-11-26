@@ -1036,6 +1036,67 @@ class AuthService {
     return this.handleResponse(response)
   }
 
+  // ---- Program sales contracts (coaches/admin manage; sales download + send) ----
+  async getProgramContracts() {
+    const response = await this.fetchWithCredentials(`${this.baseURL}/lms/program-contracts/`, {
+      method: 'GET',
+      headers: this.getAuthHeaders(),
+    })
+    return this.handleResponse(response)
+  }
+
+  async uploadProgramContract(programId, file, title) {
+    const formData = new FormData()
+    formData.append('programId', programId)
+    formData.append('file', file)
+    if (title) formData.append('title', title)
+    const response = await this.fetchWithCredentials(`${this.baseURL}/lms/program-contracts/`, {
+      method: 'POST',
+      headers: this.getAuthHeadersForFormData(),
+      body: formData,
+    })
+    return this.handleResponse(response)
+  }
+
+  async deleteProgramContract(contractId) {
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/lms/program-contracts/${contractId}/`,
+      { method: 'DELETE', headers: this.getAuthHeaders() },
+    )
+    return this.handleResponse(response)
+  }
+
+  // Downloads through the logged-in session and saves the file in the browser.
+  async downloadProgramContract(contractId, fileName) {
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/lms/program-contracts/${contractId}/download/`,
+      { method: 'GET', headers: this.getAuthHeadersForFormData() },
+    )
+    if (!response.ok) return this.handleResponse(response)
+    const blob = await response.blob()
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = fileName || 'contract'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+    return true
+  }
+
+  async sendProgramContract(contractId, clientUserId) {
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/lms/program-contracts/${contractId}/send/`,
+      {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ clientUserId }),
+      },
+    )
+    return this.handleResponse(response)
+  }
+
   // ---- Edit client contact details (admin / assigned sales) ----
   async getClientEditDetails(userId) {
     const response = await this.fetchWithCredentials(

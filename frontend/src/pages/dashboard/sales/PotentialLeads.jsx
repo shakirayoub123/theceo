@@ -6,11 +6,26 @@ import { Input } from '@/components/ui/input'
 import ScheduleMeetingModal from '@/components/ScheduleMeetingModal'
 import { PROGRAMS_OF_INTEREST } from '@/components/AppointmentModal'
 import { CreatePaymentLinkModal } from '@/components/CreatePaymentLinkModal'
+import SendContractModal from '@/components/SendContractModal'
 import authService from '@/services/authService'
 import { Plus, Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
+
+const CONTRACT_STATUS_LABELS = {
+  not_sent: 'Not Sent',
+  sent_unsigned: 'Sent - Unsigned',
+  sent_signed: 'Sent - Signed',
+  signed: 'Signed',
+  sent: 'Sent',
+}
+const CONTRACT_STATUS_STYLES = {
+  sent_unsigned: 'bg-blue-100 text-blue-800',
+  sent: 'bg-blue-100 text-blue-800',
+  sent_signed: 'bg-green-100 text-green-800',
+  signed: 'bg-green-100 text-green-800',
+}
 
 export default function PotentialLeads() {
   const [search, setSearch] = useState('')
@@ -21,6 +36,7 @@ export default function PotentialLeads() {
   const [showMeetingModal, setShowMeetingModal] = useState(false)
   const [selectedClient, setSelectedClient] = useState(null)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [contractLead, setContractLead] = useState(null)
   const [selectedPaymentLead, setSelectedPaymentLead] = useState(null)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -280,21 +296,11 @@ export default function PotentialLeads() {
               label: 'Contract Status',
               render: (row) => (
                 <span
-                  className={`px-2 py-1 rounded-full text-xs font-medium ${
-                    row.contractStatus === 'signed'
-                      ? 'bg-green-100 text-green-800'
-                      : row.contractStatus === 'sent'
-                        ? 'bg-blue-100 text-blue-800'
-                        : 'bg-gray-100 text-gray-800'
+                  className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
+                    CONTRACT_STATUS_STYLES[row.contractStatus] || 'bg-gray-100 text-gray-800'
                   }`}
                 >
-                  {row.contractStatus === 'not_sent'
-                    ? 'Not Sent'
-                    : row.contractStatus === 'sent'
-                      ? 'Sent'
-                      : row.contractStatus === 'signed'
-                        ? 'Signed'
-                        : row.contractStatus}
+                  {CONTRACT_STATUS_LABELS[row.contractStatus] || row.contractStatus}
                 </span>
               ),
             },
@@ -319,6 +325,11 @@ export default function PotentialLeads() {
               onClick: (row) => handleCreatePaymentLink(row),
               condition: (row) => row.programStatus === 'unpaid',
             },
+            {
+              label: 'Send Contract',
+              onClick: (row) => setContractLead(row.raw || row),
+              condition: (row) => row.programStatus === 'unpaid',
+            },
           ]}
           search={search}
         />
@@ -337,6 +348,12 @@ export default function PotentialLeads() {
           onClose={handleClosePaymentModal}
           lead={selectedPaymentLead}
           onSuccess={() => fetchLeadsData()}
+        />
+        <SendContractModal
+          isOpen={Boolean(contractLead)}
+          lead={contractLead}
+          onClose={() => setContractLead(null)}
+          onSent={() => fetchLeadsData()}
         />
       </div>
       {isAddModalOpen && (

@@ -48,7 +48,7 @@ const CoachingClientDetails = () => {
           ? baseUrl.replace('ws://', 'wss://')
           : baseUrl
       const websocket = new WebSocket(
-        `${effectiveBaseUrl}/messaging/sessions/${chatId}`,
+        `${effectiveBaseUrl}/ws/messaging/sessions/${chatId}`,
       )
       setWs(websocket)
 

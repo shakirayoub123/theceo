@@ -11,6 +11,11 @@ import {
 
 const DEFAULT_IDLE_TIMEOUT_MS = 15 * 60 * 1000
 const DEFAULT_HIDDEN_TIMEOUT_MS = 60 * 1000
+// When the dashboard itself opens a new tab (learning-session PDF, toolkit file,
+// program page...), the user is still working: allow longer before signing out.
+const DEFAULT_DOCUMENT_TAB_TIMEOUT_MS = 30 * 60 * 1000
+// A tab switch within this window after opening a tab counts as "reading it".
+const OPENED_TAB_WINDOW_MS = 5 * 1000
 // During a video call: leave after 10 minutes without any interaction.
 const MEETING_IDLE_TIMEOUT_MS = 10 * 60 * 1000
 const ACTIVITY_EVENTS = [
@@ -37,6 +42,60 @@ const HIDDEN_TIMEOUT_MS = parseTimeout(
   import.meta.env.VITE_HIDDEN_TAB_LOGOUT_TIMEOUT_MS,
   DEFAULT_HIDDEN_TIMEOUT_MS,
 )
+const DOCUMENT_TAB_TIMEOUT_MS = parseTimeout(
+  import.meta.env.VITE_DOCUMENT_TAB_LOGOUT_TIMEOUT_MS,
+  DEFAULT_DOCUMENT_TAB_TIMEOUT_MS,
+)
+
+// Open-tab registry: closing one dashboard tab must not sign out the others.
+const TABS_KEY = 'tci_open_tabs'
+const TAB_HEARTBEAT_MS = 10 * 1000
+const TAB_STALE_MS = 30 * 1000
+const TAB_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+
+const readTabs = () => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(TABS_KEY) || '{}')
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+const writeTabs = (tabs) => {
+  try {
+    localStorage.setItem(TABS_KEY, JSON.stringify(tabs))
+  } catch {
+    // storage unavailable: fall back to signing out on close
+  }
+}
+
+const touchThisTab = () => {
+  const now = Date.now()
+  const tabs = readTabs()
+  Object.keys(tabs).forEach((id) => {
+    if (now - Number(tabs[id] || 0) > TAB_STALE_MS) delete tabs[id]
+  })
+  tabs[TAB_ID] = now
+  writeTabs(tabs)
+}
+
+/** True if another dashboard tab is still open and alive. */
+const otherTabsAlive = () => {
+  const now = Date.now()
+  return Object.entries(readTabs()).some(
+    ([id, seen]) => id !== TAB_ID && now - Number(seen || 0) <= TAB_STALE_MS,
+  )
+}
+
+/** Remove this tab; returns true if another live dashboard tab remains open. */
+const leaveAndCheckOthers = () => {
+  const now = Date.now()
+  const tabs = readTabs()
+  delete tabs[TAB_ID]
+  writeTabs(tabs)
+  return Object.values(tabs).some((seen) => now - Number(seen || 0) <= TAB_STALE_MS)
+}
 
 const clearTimer = (timerRef) => {
   if (timerRef.current) {
@@ -50,6 +109,7 @@ export default function SessionGuard() {
   const idleTimerRef = useRef(null)
   const hiddenTimerRef = useRef(null)
   const logoutReasonRef = useRef(null)
+  const openedTabAtRef = useRef(0)
 
   const [timeLeft, setTimeLeft] = useState(IDLE_TIMEOUT_MS)
   const [inMeeting, setInMeeting] = useState(isInMeetingThisTab())
@@ -158,10 +218,18 @@ export default function SessionGuard() {
         if (idleTimerRef.current) clearInterval(idleTimerRef.current)
         clearTimer(hiddenTimerRef)
         if (isMeetingActiveAnywhere()) return
-        hiddenTimerRef.current = window.setTimeout(() => {
-          if (isMeetingActiveAnywhere()) return
-          void performLogout('hidden')
-        }, HIDDEN_TIMEOUT_MS)
+        const openedDocumentTab =
+          Date.now() - openedTabAtRef.current < OPENED_TAB_WINDOW_MS
+        hiddenTimerRef.current = window.setTimeout(
+          () => {
+            if (isMeetingActiveAnywhere()) return
+            // The user is working in another dashboard tab, which has its own
+            // inactivity sign-out: don't end the shared session from here.
+            if (otherTabsAlive()) return
+            void performLogout('hidden')
+          },
+          openedDocumentTab ? DOCUMENT_TAB_TIMEOUT_MS : HIDDEN_TIMEOUT_MS,
+        )
         return
       }
 
@@ -178,11 +246,44 @@ export default function SessionGuard() {
     }
   }, [isAuthenticated, loading, performLogout, scheduleIdleLogout])
 
+  // Note when the app opens a new tab (window.open or a target="_blank" link), so
+  // switching to that tab gets the longer document timeout above.
   useEffect(() => {
     if (!isAuthenticated) return undefined
 
+    const markOpenedTab = () => {
+      openedTabAtRef.current = Date.now()
+    }
+    const originalOpen = window.open
+    window.open = function patchedOpen(...args) {
+      markOpenedTab()
+      return originalOpen.apply(window, args)
+    }
+    const handleClick = (event) => {
+      const link = event.target?.closest?.('a[target="_blank"]')
+      if (link) markOpenedTab()
+    }
+    document.addEventListener('click', handleClick, true)
+    document.addEventListener('auxclick', handleClick, true)
+
+    return () => {
+      window.open = originalOpen
+      document.removeEventListener('click', handleClick, true)
+      document.removeEventListener('auxclick', handleClick, true)
+    }
+  }, [isAuthenticated])
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined
+
+    touchThisTab()
+    const heartbeat = window.setInterval(touchThisTab, TAB_HEARTBEAT_MS)
+
     const handleWindowExit = () => {
       if (logoutReasonRef.current) return
+      // Another dashboard tab is still open (e.g. a program page or Chat
+      // opened in a new tab): only that tab closes, the session stays.
+      if (leaveAndCheckOthers()) return
       // A call is in progress (this tab or another): keep the session.
       if (isMeetingActiveAnywhere()) return
 
@@ -195,6 +296,7 @@ export default function SessionGuard() {
     window.addEventListener('beforeunload', handleWindowExit)
 
     return () => {
+      window.clearInterval(heartbeat)
       window.removeEventListener('pagehide', handleWindowExit)
       window.removeEventListener('beforeunload', handleWindowExit)
     }

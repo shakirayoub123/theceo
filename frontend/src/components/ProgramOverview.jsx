@@ -233,7 +233,7 @@ export function ProgramOverview({
                 <div className='flex items-center justify-between'>
                   <div>
                     <h3 className='font-medium'>
-                      Week {module.week} - {module.title}
+                      {module.title}
                     </h3>
                     {module.shortDescription && (
                       <p

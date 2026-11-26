@@ -728,6 +728,29 @@ class ReferralFee(models.Model):
         return f"{self.partner.name}: {self.fee_amount} {self.currency} ({self.status})"
 
 
+class ProgramContract(models.Model):
+    """A sales contract document for one program.
+
+    Coaches (Claire & James) and admins add/delete contracts; sales download
+    them and send them to a client for the program the client selected.
+    """
+
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="contracts")
+    title = models.CharField(max_length=255)
+    file = models.FileField(upload_to="program_contracts/")
+    file_size = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["service_id", "-created_at"]
+
+    def __str__(self):
+        return f"{self.service.title}: {self.title}"
+
+
 class ReferralPageSettings(models.Model):
     """Singleton: admin-editable text for the Referrals Management page.
 

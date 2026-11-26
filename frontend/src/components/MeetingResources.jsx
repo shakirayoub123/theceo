@@ -180,7 +180,7 @@ export function MeetingResources({
                     >
                       <div className='flex items-center justify-between'>
                         <h4 className='font-medium text-gray-900 text-sm'>
-                          Week {module.week}: {module.title}
+                          {module.title}
                         </h4>
                       </div>
                       {module.description && (

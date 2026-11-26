@@ -419,9 +419,6 @@ const ClientMeetingContent = ({ meetingId, meetingRole, userRole }) => {
                     >
                       <div className='flex items-start justify-between gap-2'>
                         <div>
-                          <p className='text-xs text-gray-500 uppercase font-semibold'>
-                            Week {chapter.week || '-'}
-                          </p>
                           <p className='text-sm font-semibold text-gray-900'>
                             {chapter.title}
                           </p>

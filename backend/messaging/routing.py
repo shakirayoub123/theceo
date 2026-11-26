@@ -6,7 +6,8 @@ logger = logging.getLogger(__name__)
 
 websocket_urlpatterns = [
     re_path(
-        r"messaging/sessions/(?P<session_id>[\w-]+)/?$", MessagingConsumer.as_asgi()
+        # Also served under ws/ so nginx's existing /ws/ proxy reaches it in production.
+        r"^(?:ws/)?messaging/sessions/(?P<session_id>[\w-]+)/?$", MessagingConsumer.as_asgi()
     ),
 ]
 

@@ -41,6 +41,7 @@ import { PERSONAL_PROFESSIONAL_ASSESSMENT_DATA } from '@/data/personalProfession
 import { LEADERSHIP_COMPETENCIES_DATA, getAllCompetencySkills } from '@/data/leadershipCompetenciesAssessmentData'
 import { GLOBAL_INDUSTRY_DATA, getAllIndustryCategories } from '@/data/globalIndustryAssessmentData'
 import { BIG_FIVE_ASSESSMENT_DATA } from '@/data/bigFiveAssessmentData'
+import ProgramContractsPanel from '@/components/ProgramContractsPanel'
 
 const PAGE_SIZE = 8
 // Preset names for the top "Program 1" box (same as the client dashboard).
@@ -1075,6 +1076,9 @@ export default function CoachingDashboard() {
           />
         </div>
       </div>
+
+      {/* Program sales contracts: Claire & James add/delete */}
+      <ProgramContractsPanel programs={allPrograms} />
 
       {/* Metrics row */}
       <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>

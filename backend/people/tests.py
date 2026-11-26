@@ -397,12 +397,10 @@ class SalesPaymentJourneyTests(TestCase):
         self.assertTrue(
             Enrollment.objects.filter(user=self.user, service=self.program).exists()
         )
-        first_meeting = Meeting.objects.get(
-            attendees__user=self.user,
-            service=self.program,
-            title__icontains="First Coaching Advisor Meeting",
+        # No automatic appointment: the client schedules the introduction call.
+        self.assertFalse(
+            Meeting.objects.filter(attendees__user=self.user, service=self.program).exists()
         )
-        self.assertIn(first_meeting.scheduled_at.weekday(), {1, 2, 3})
 
         self.user.refresh_from_db()
         self.client_profile.refresh_from_db()
@@ -423,6 +421,13 @@ class SalesPaymentJourneyTests(TestCase):
         self.assertIn("info@theceoinfluencers.com", payment_email.cc)
         self.assertIn(self.trainer.email, payment_email.cc)
         self.assertIn(self.advisor.email, payment_email.cc)
+        self.assertIn(
+            "Please schedule your first coaching influencers advisor meeting on your dashboard calendar",
+            payment_email.body,
+        )
+        self.assertIn("Dr. Claire Keogh and Mr. James Armstrong", payment_email.body)
+        self.assertIn("Complete all 6 new client onboarding questionnaires", payment_email.body)
+        self.assertNotIn("is scheduled for", payment_email.body)
 
         welcome_email = next(
             email
@@ -432,6 +437,16 @@ class SalesPaymentJourneyTests(TestCase):
         self.assertIn("Tuesday, Wednesday, and Thursday", welcome_email.body)
         self.assertIn("Monday and Friday", welcome_email.body)
         self.assertIn("Please flag and keep this email", welcome_email.body)
+        self.assertIn(
+            "Please schedule your first coaching influencer advisor meeting on your dashboard calendar",
+            welcome_email.body,
+        )
+        self.assertIn(
+            "After your new client introduction call prior to your first 2-hour new client Coaching "
+            "Discovery Meeting",
+            welcome_email.body,
+        )
+        self.assertIn("review your program overview and correlated learning session modules", welcome_email.body)
         # Coach names and direct contact info, in the sales sign-up email style.
         self.assertIn("who will be your coaches and points of contact", welcome_email.body)
         for coach in (self.trainer, self.advisor):

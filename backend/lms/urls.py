@@ -8,6 +8,7 @@ from . import people_views
 from . import referral_admin_views
 from . import learning_materials_views
 from . import coach_content_views
+from . import contract_views
 from . import client_referral_views
 from . import meeting_views
 from . import media_control_views
@@ -180,6 +181,11 @@ urlpatterns = [
         referral_admin_views.AdminReferralFeeStatusView.as_view(),
         name="admin-referral-fee-status",
     ),
+    # Program sales contracts (coaches/admin manage; sales download + send)
+    path("program-contracts/", contract_views.ProgramContractsView.as_view(), name="program-contracts"),
+    path("program-contracts/<int:contract_id>/", contract_views.ProgramContractDetailView.as_view(), name="program-contract-detail"),
+    path("program-contracts/<int:contract_id>/download/", contract_views.ProgramContractDownloadView.as_view(), name="program-contract-download"),
+    path("program-contracts/<int:contract_id>/send/", contract_views.ProgramContractSendView.as_view(), name="program-contract-send"),
     path(
         "admin/referral-fees/<int:fee_id>/",
         referral_admin_views.AdminReferralFeeDetailView.as_view(),

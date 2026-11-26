@@ -110,11 +110,8 @@ export default function ProgramDetails() {
     serviceData.chapters?.map((chapter, index) => ({
       week: chapter.week,
       title: chapter.title,
-      shortDescription:
-        chapter.shortDescription ||
-        chapter.description ||
-        `Week ${chapter.week} content`,
-      description: chapter.description || `Week ${chapter.week} content`,
+      shortDescription: chapter.shortDescription || chapter.description || '',
+      description: chapter.description || '',
       progress: chapter.progress || 0,
       isCompleted: chapter.isCompleted || false,
       isActive: activeChapterIndex !== null && index === activeChapterIndex,

@@ -344,6 +344,15 @@ def _ensure_first_coaching_meeting(user, service=None):
     return _create_first_coaching_meeting(user, service)
 
 
+# Approved onboarding wording: the client books the introduction call themselves
+# (no automatic appointment is created after payment).
+FIRST_MEETING_INSTRUCTION = (
+    "Please schedule your first coaching influencer advisor meeting on your dashboard calendar "
+    "as soon as possible for your introduction to your new coaching team Dr. Claire Keogh and "
+    "Mr. James Armstrong. They will then review the full program process with you in detail."
+)
+
+
 def _meeting_schedule_line(user, service=None, meeting=None):
     meeting = meeting or _next_coaching_meeting(user, service)
     if not meeting:
@@ -399,14 +408,17 @@ def send_paid_client_welcome_email_once(
         return
 
     client_name = (user.get_full_name() or "").strip() or (user.first_name or "").strip() or "there"
-    coaching_team = _service_coaching_team(service)
+    # Only coach accounts are presented as the coaching team (not admin mailboxes).
+    full_team = _service_coaching_team(service)
+    coaching_team = [m for m in full_team if getattr(m, "role", "") == "trainer"] or full_team
 
     # Advisory team intro paragraph uses the dynamically assigned advisor names.
     if coaching_team:
         team_names = " and ".join(_display_name(m) for m in coaching_team)
         team_intro = (
             f"Your new coaching influencer advisory team will be comprised of {team_names} "
-            "who are ready to fully support your full cycle new client journey to success."
+            f"who {'are' if len(coaching_team) > 1 else 'is'} ready to fully support your full "
+            "cycle new client journey to success."
         )
     else:
         team_intro = (
@@ -434,15 +446,17 @@ def send_paid_client_welcome_email_once(
         "your new program journey together and have outlined our step-by-step process below to "
         "help best support your success in your Live 2:1 Executive Leadership Coaching Program journey.\n\n"
         f"{team_intro}\n\n"
-        f"{_meeting_schedule_line(user, service, meeting=first_meeting)}\n\n"
-        "Prior to your first 2-hour new client Coaching Discovery Meeting, you will need to complete "
+        f"{FIRST_MEETING_INSTRUCTION}\n\n"
+        "After your new client introduction call prior to your first 2-hour new client Coaching "
+        "Discovery Meeting, you will need to complete "
         "our 6 comprehensive personal and professional assessments. These will provide us with the "
         "critical foundational information needed to help customize and fully optimize your program. "
         "All of your information is kept STRICTLY CONFIDENTIAL and will only be reviewed and accessed "
         "by your assigned coaching advisory team to review together during your initial 2-hour coaching "
         "discovery meeting.\n\n"
         "Here is a brief overview of your new client process:\n"
-        "- Please log in to your personalized Client Dashboard and to review your program overview.\n"
+        "- Please log in to your personalized Client Dashboard to review your program overview and "
+        "correlated learning session modules.\n"
         "- Then complete the 6 new client onboarding assessment questionnaires or assigned homework before each meeting.\n"
         "- Please keep your weekly one-hour coaching sessions calendar open for Tuesday, Wednesday, or Thursday to keep a consistent weekly meeting cadence.\n\n"
         "Advisory team contact and communication standards:\n"
@@ -496,10 +510,9 @@ def send_payment_thank_you_once(
     first_name = (user.first_name or "").strip() or "there"
     program_name = service.title if service else metadata.get("program_title", "your program")
     subject = "Payment Confirmed - The CEO Influencers"
-    meeting_step = (
-        f"- {_meeting_schedule_line(user, service, meeting=first_meeting)}"
-        if first_meeting
-        else f"- Schedule your first coaching influencer advisor meeting: {CLIENT_CALENDAR_URL}"
+    # Client-approved payment email wording ("influencers", as supplied).
+    meeting_step = "- " + FIRST_MEETING_INSTRUCTION.replace(
+        "coaching influencer advisor meeting", "coaching influencers advisor meeting", 1
     )
     message = (
         f"Hi {first_name},\n\n"
@@ -510,7 +523,7 @@ def send_payment_thank_you_once(
         "Next steps:\n"
         f"- Log in to your Client Dashboard: {CLIENT_DASHBOARD_URL}\n"
         f"{meeting_step}\n"
-        "- Complete any onboarding questionnaire or homework before your first meeting.\n"
+        "- Complete all 6 new client onboarding questionnaires or homework before your first meeting.\n"
         "- Keep Tuesday, Wednesday, or Thursday available for your weekly one-hour coaching sessions.\n\n"
         "You will also receive a welcome email from your coaching influencer advisor team with preparation details, office hours, and dashboard reference instructions.\n\n"
         f"For support, contact {CLIENT_SUPPORT_EMAIL}.\n\n"
@@ -634,7 +647,9 @@ def finalize_successful_client_payment(
 ):
     metadata = _payment_metadata(stripe_payment, payment_intent)
     service, enrollment = _apply_paid_program_access(user, metadata)
-    first_meeting = _ensure_first_coaching_meeting(user, service)
+    # No automatic appointment: the client schedules the introduction call with
+    # their advisors on their dashboard calendar (see FIRST_MEETING_INSTRUCTION).
+    first_meeting = None
 
     stored_metadata = (
         stripe_payment.metadata if isinstance(stripe_payment.metadata, dict) else {}
@@ -2945,12 +2960,26 @@ class ClientChatMessagesView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+def _client_chat_team(client_user):
+    """Staff a client may message: coaches of their enrolled programs + assigned sales."""
+    coaches = User.objects.filter(role="trainer", is_active=True).filter(
+        models.Q(services_created__enrollments__user=client_user)
+        | models.Q(services_advised__enrollments__user=client_user)
+    )
+    team = list(coaches.distinct().order_by("first_name", "last_name"))
+    profile = Client.objects.filter(user=client_user).select_related("assigned_sales").first()
+    sales = getattr(profile, "assigned_sales", None)
+    if sales is not None and sales.is_active and sales not in team:
+        team.append(sales)
+    return team
+
+
 class ChatContactsView(APIView):
     """GET /chats/contacts/ - clients the logged-in staff user can start a chat with.
 
     Coach: clients enrolled in programs they coach. Sales: their assigned
-    clients. Admin: all clients. Clients get an empty list (they reply to chats
-    their team starts).
+    clients. Admin: all clients. Client: the coaches of the programs they are
+    enrolled in, plus their assigned salesperson.
     """
 
     permission_classes = [IsAuthenticated]
@@ -2958,6 +2987,18 @@ class ChatContactsView(APIView):
     def get(self, request):
         user = request.user
         role = getattr(user, "role", "")
+        if role == "client":
+            team = _client_chat_team(user)
+            data = [
+                {
+                    "userId": str(u.id),
+                    "name": (u.get_full_name() or "").strip() or u.email or u.username,
+                    "email": u.email,
+                    "role": u.role,
+                }
+                for u in team
+            ]
+            return Response({"contacts": data}, status=status.HTTP_200_OK)
         clients = User.objects.filter(role="client", is_active=True)
         if role == "admin" or user.is_superuser:
             pass
@@ -3004,8 +3045,14 @@ class InitiateChatSessionView(APIView):
                 {"error": "User not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
-        # Check permissions
-        if request.user.role not in ["admin", "trainer", "sales"]:
+        # Check permissions: staff, or a client messaging their own coaches/sales.
+        if request.user.role == "client":
+            if target_user not in _client_chat_team(request.user):
+                return Response(
+                    {"error": "You can only message your assigned coaches and salesperson."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+        elif request.user.role not in ["admin", "trainer", "sales"]:
             return Response(
                 {"error": "Permission denied"}, status=status.HTTP_403_FORBIDDEN
             )
@@ -3055,7 +3102,8 @@ class InitiateChatSessionView(APIView):
         # Create chat session
         session = ChatSession.objects.create(
             title=f"Chat with {target_user.get_full_name()}",
-            client=target_user,  # Set the client field
+            # The session's client is the client side of the conversation.
+            client=initiator if initiator.role == "client" else target_user,
             created_by=initiator,
             is_active=True,
         )

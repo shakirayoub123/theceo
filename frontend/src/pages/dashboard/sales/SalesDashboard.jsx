@@ -5,6 +5,7 @@ import { getAssetUrl } from '@/lib/utils'
 import authService from '@/services/authService'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import ProgramContractsPanel from '@/components/ProgramContractsPanel'
 import {
   CalendarDays,
   NotebookText,
@@ -704,6 +705,9 @@ export default function SalesDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Program sales contracts (download; send from Potential Leads) */}
+      <ProgramContractsPanel programs={programs} />
 
       <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
         <MetricCard title='TOTAL CLIENTS' value={totalClients.toString()} />

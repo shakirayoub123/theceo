@@ -25,7 +25,7 @@ const namesMatchLoosely = (a, b) => {
 const buildWebSocketUrl = (chatId) => {
   const rawBase = import.meta.env.VITE_WS_BASE_URL || WS_BASE_FALLBACK
   const base = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase
-  let url = `${base}/messaging/sessions/${chatId}`
+  let url = `${base}/ws/messaging/sessions/${chatId}`
 
   if (typeof window !== 'undefined') {
     const isSecure = window.location.protocol === 'https:'
@@ -234,7 +234,9 @@ export function ChatScreen() {
   const [startingChat, setStartingChat] = useState(false)
   const [pendingChatId, setPendingChatId] = useState(null)
   const [searchParams, setSearchParams] = useSearchParams()
-  const canStartChats = ['trainer', 'sales', 'admin'].includes(user?.role)
+  // Clients can start a chat with their own coaches / salesperson (server-enforced).
+  const canStartChats = ['trainer', 'sales', 'admin', 'client'].includes(user?.role)
+  const isClientUser = user?.role === 'client'
 
   const wsRef = useRef(null)
   const reconnectAttemptsRef = useRef(0)
@@ -602,7 +604,7 @@ export function ChatScreen() {
       const data = await chatApiService.getChatContacts()
       setChatContacts(Array.isArray(data?.contacts) ? data.contacts : [])
     } catch (err) {
-      setNewChatError(err.message || 'Could not load your clients.')
+      setNewChatError(err.message || 'Could not load your contacts.')
       setChatContacts([])
     } finally {
       setChatContactsLoading(false)
@@ -703,13 +705,16 @@ export function ChatScreen() {
           {showNewChat && (
             <div className='mx-4 mb-3 rounded-lg border border-[#F6B72D] bg-[#F6B72D]/5'>
               <p className='px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-600'>
-                Message a client
+                {isClientUser ? 'Message your coaching team' : 'Message a client'}
               </p>
               {chatContactsLoading ? (
-                <p className='px-3 pb-3 text-sm text-gray-500'>Loading your clients…</p>
+                <p className='px-3 pb-3 text-sm text-gray-500'>Loading…</p>
               ) : chatContacts.length === 0 ? (
                 <p className='px-3 pb-3 text-sm text-gray-500'>
-                  {newChatError || 'You have no clients to message yet.'}
+                  {newChatError ||
+                    (isClientUser
+                      ? 'Your coaches will appear here once you are enrolled in a program.'
+                      : 'You have no clients to message yet.')}
                 </p>
               ) : (
                 <ul className='max-h-56 overflow-y-auto divide-y divide-gray-100'>
