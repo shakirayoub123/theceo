@@ -9,6 +9,7 @@ import trainerAPIService from '@/services/trainerAPIService'
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { MeetingAccessValidation } from '@/components/MeetingAccessValidation'
+import MeetingRecordings from '@/components/MeetingRecordings'
 
 const CoachingMeeting = () => {
   const { meetingId } = useParams()
@@ -220,6 +221,9 @@ const CoachingMeetingContent = ({ meetingId }) => {
         </div>
         <div className='col-span-12 lg:col-span-8 lg:row-span-2'>
           <PrivateNotes title={'Meeting Notes'} />
+        </div>
+        <div className='col-span-12 lg:col-span-4'>
+          <MeetingRecordings meetingId={meetingId} />
         </div>
         {/* <div className='col-span-12 lg:col-span-4 flex flex-col'>
           <LiveTranscript />

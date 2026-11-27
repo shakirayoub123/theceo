@@ -1036,6 +1036,24 @@ class AuthService {
     return this.handleResponse(response)
   }
 
+  // ---- Meeting recordings (participants only) ----
+  async getRecordings(meetingId) {
+    const query = meetingId ? `?meetingId=${encodeURIComponent(meetingId)}` : ''
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/scheduling/recordings/${query}`,
+      { method: 'GET', headers: this.getAuthHeaders() },
+    )
+    return this.handleResponse(response)
+  }
+
+  async getRecording(recordingId) {
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/scheduling/recordings/${recordingId}/`,
+      { method: 'GET', headers: this.getAuthHeaders() },
+    )
+    return this.handleResponse(response)
+  }
+
   // ---- Program sales contracts (coaches/admin manage; sales download + send) ----
   async getProgramContracts() {
     const response = await this.fetchWithCredentials(`${this.baseURL}/lms/program-contracts/`, {

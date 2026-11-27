@@ -60,6 +60,7 @@ import ServiceDetail from '../pages/ServiceDetail'
 import TermsAndConditions from '../pages/TermsAndConditions'
 import JamesBiography from '../pages/JamesBiography'
 import Sitemap from '../pages/Sitemap'
+import RecordingPage from '@/pages/RecordingPage'
 
 const AppRoutes = () => {
   return (
@@ -94,6 +95,14 @@ const AppRoutes = () => {
       </Route>
       <Route path={URLS.logout} element={<Logout />} />
       <Route element={<DashboardLayout />}>
+        <Route
+          path='/recordings/:recordingId'
+          element={
+            <ProtectedRoute>
+              <RecordingPage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path={URLS.chat}
           element={

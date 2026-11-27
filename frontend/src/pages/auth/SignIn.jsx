@@ -3,7 +3,7 @@ import { Input } from '@/components/ui/input'
 import { Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 const formatRetryAfter = (seconds) => {
   const retryAfterSeconds = Number(seconds)
@@ -32,9 +32,17 @@ const SignIn = () => {
 
   const { login, isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
 
   useEffect(() => {
     if (loginSuccess && isAuthenticated && user) {
+      // Opened a recording link from an email while signed out: go back to it.
+      const fromPath = location.state?.from?.pathname || ''
+      if (fromPath.startsWith('/recordings/')) {
+        navigate(fromPath, { replace: true })
+        setLoginSuccess(false)
+        return
+      }
       const userRole = user?.role
       switch (userRole) {
         case 'admin':
@@ -54,7 +62,7 @@ const SignIn = () => {
       }
       setLoginSuccess(false)
     }
-  }, [loginSuccess, isAuthenticated, user, navigate])
+  }, [loginSuccess, isAuthenticated, user, navigate, location.state])
 
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({

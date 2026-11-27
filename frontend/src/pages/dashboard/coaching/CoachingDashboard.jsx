@@ -42,6 +42,7 @@ import { LEADERSHIP_COMPETENCIES_DATA, getAllCompetencySkills } from '@/data/lea
 import { GLOBAL_INDUSTRY_DATA, getAllIndustryCategories } from '@/data/globalIndustryAssessmentData'
 import { BIG_FIVE_ASSESSMENT_DATA } from '@/data/bigFiveAssessmentData'
 import ProgramContractsPanel from '@/components/ProgramContractsPanel'
+import MeetingRecordings from '@/components/MeetingRecordings'
 
 const PAGE_SIZE = 8
 // Preset names for the top "Program 1" box (same as the client dashboard).
@@ -1076,6 +1077,9 @@ export default function CoachingDashboard() {
           />
         </div>
       </div>
+
+      {/* Recordings of meetings this coach took part in (hidden when none) */}
+      <MeetingRecordings />
 
       {/* Program sales contracts: Claire & James add/delete */}
       <ProgramContractsPanel programs={allPrograms} />

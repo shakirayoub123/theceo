@@ -18,6 +18,7 @@ import { getAssetUrl } from '@/lib/utils'
 import { CreditCard } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import { MeetingAccessValidation } from '@/components/MeetingAccessValidation'
+import MeetingRecordings from '@/components/MeetingRecordings'
 
 const ClientMeeting = () => {
   const { meetingId } = useParams()
@@ -447,6 +448,8 @@ const ClientMeetingContent = ({ meetingId, meetingRole, userRole }) => {
                 </div>
               </div>
             )}
+
+            <MeetingRecordings meetingId={meetingId} />
 
             <PrivateNotes title={'Meeting Notes'} />
           </div>

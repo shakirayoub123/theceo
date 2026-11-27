@@ -33,6 +33,7 @@ import PersonalProfessionalAssessmentModal from '../coaching/PersonalProfessiona
 import LeadershipCompetenciesAssessmentModal from '../coaching/LeadershipCompetenciesAssessmentModal'
 import GlobalIndustryAssessmentModal from '../coaching/GlobalIndustryAssessmentModal'
 import BigFiveAssessmentModal from '../coaching/BigFiveAssessmentModal'
+import MeetingRecordings from '@/components/MeetingRecordings'
 
 const PAGE_SIZE = 8
 // Preset names shown in the top "Program 1" box (client request).
@@ -1111,6 +1112,9 @@ export default function ClientDashboard() {
           </div>
         </div>
       )}
+
+      {/* Recordings of the client's meetings (hidden when none) */}
+      <MeetingRecordings />
 
       {/* Metrics row */}
       <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>

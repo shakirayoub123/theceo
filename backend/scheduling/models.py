@@ -646,3 +646,28 @@ class MeetingMessage(models.Model):
 
     def __str__(self):
         return f"Message from {self.sender.username} in {self.appointment}"
+
+
+class MeetingRecording(models.Model):
+    """A Daily.co cloud recording of a meeting.
+
+    Created from Daily's "recording.ready-to-download" webhook. Participants are
+    emailed a link to the site's recording page, which generates a fresh
+    (short-lived) Daily download link for logged-in meeting participants only.
+    """
+
+    meeting = models.ForeignKey(
+        Meeting, on_delete=models.CASCADE, related_name="recordings", null=True, blank=True
+    )
+    daily_recording_id = models.CharField(max_length=255, unique=True)
+    room_name = models.CharField(max_length=255, blank=True, default="")
+    duration_seconds = models.PositiveIntegerField(default=0)
+    recorded_at = models.DateTimeField(null=True, blank=True)
+    emailed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-recorded_at", "-created_at"]
+
+    def __str__(self):
+        return f"Recording {self.daily_recording_id} ({self.room_name})"

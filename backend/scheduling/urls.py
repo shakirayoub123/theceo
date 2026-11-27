@@ -1,8 +1,13 @@
 from django.urls import path
 from . import views
 from . import meeting_client_info_views
+from . import recording_views
 
 urlpatterns = [
+    # Meeting recordings (Daily webhook -> email participants -> secure playback)
+    path("daily/webhook/", recording_views.DailyWebhookView.as_view(), name="daily-webhook"),
+    path("recordings/", recording_views.RecordingListView.as_view(), name="recording-list"),
+    path("recordings/<int:recording_id>/", recording_views.RecordingDetailView.as_view(), name="recording-detail"),
     # Client details shown in the video call window (staff only)
     path(
         "meetings/<int:meeting_id>/client-info/",

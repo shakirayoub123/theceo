@@ -1,0 +1,127 @@
+import base64
+import hashlib
+import hmac
+import json
+import time
+from datetime import timedelta
+from unittest.mock import MagicMock, patch
+
+from django.core import mail
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from accounts.models import User
+from scheduling.models import Meeting, MeetingAttendee, MeetingRecording, MeetingType
+
+SECRET = base64.b64encode(b"test-webhook-secret-bytes").decode()
+WEBHOOK = "/api/scheduling/daily/webhook/"
+
+
+def make_user(username, role, **extra):
+    return User.objects.create_user(
+        username=username, email=f"{username}@example.com", password="StrongPass123!",
+        role=role, is_active=True, **extra,
+    )
+
+
+def signed(body, secret=SECRET, ts=None):
+    ts = str(ts or int(time.time()))
+    sig = base64.b64encode(
+        hmac.new(base64.b64decode(secret), f"{ts}.".encode() + body, hashlib.sha256).digest()
+    ).decode()
+    return {"HTTP_X_WEBHOOK_TIMESTAMP": ts, "HTTP_X_WEBHOOK_SIGNATURE": sig}
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="noreply@example.com",
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+)
+@patch.dict("os.environ", {"DAILY_WEBHOOK_SECRET": SECRET, "DAILY_API_KEY": "test-key"})
+class MeetingRecordingTests(TestCase):
+    def setUp(self):
+        self.coach = make_user("rec-coach", "trainer", first_name="James", is_approved=True)
+        self.client_user = make_user("rec-client", "client", first_name="Claire")
+        self.outsider = make_user("rec-outsider", "client")
+        self.admin = make_user("rec-admin", "admin")
+        mt = MeetingType.objects.create(name="Program Session", requires_trainers=True)
+        self.meeting = Meeting.objects.create(
+            title="Program 1 Coaching", meeting_type=mt, scheduled_by=self.coach,
+            scheduled_at=timezone.now() - timedelta(hours=1), duration=timedelta(hours=1),
+            status="completed", daily_room_name="meeting-99-abc",
+        )
+        MeetingAttendee.objects.create(meeting=self.meeting, user=self.client_user, role="client")
+        MeetingAttendee.objects.create(meeting=self.meeting, user=self.coach, role="trainer")
+        self.api = APIClient()
+
+    def _event(self, recording_id="rec-1", room="meeting-99-abc"):
+        return json.dumps({
+            "version": "1.0.0", "type": "recording.ready-to-download", "id": "evt-1",
+            "payload": {"recording_id": recording_id, "room_name": room, "start_ts": int(time.time()) - 600,
+                        "status": "finished", "duration": 540},
+            "event_ts": time.time(),
+        }).encode()
+
+    def _post(self, body, headers):
+        return self.client.post(WEBHOOK, data=body, content_type="application/json", **headers)
+
+    def test_ready_recording_emails_both_participants_once(self):
+        body = self._event()
+        response = self._post(body, signed(body))
+        self.assertEqual(response.status_code, 200, response.content)
+        recording = MeetingRecording.objects.get(daily_recording_id="rec-1")
+        self.assertEqual(recording.meeting, self.meeting)
+        self.assertEqual(recording.duration_seconds, 540)
+        self.assertEqual(sorted(m.to[0] for m in mail.outbox), sorted([self.client_user.email, self.coach.email]))
+        self.assertIn(f"/recordings/{recording.id}", mail.outbox[0].body)
+        self.assertIn("Program 1 Coaching", mail.outbox[0].subject)
+
+        # Daily retries / duplicate deliveries don't re-send.
+        self._post(body, signed(body))
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(MeetingRecording.objects.count(), 1)
+
+    def test_bad_or_missing_signature_is_rejected(self):
+        body = self._event()
+        self.assertEqual(self._post(body, {}).status_code, 401)
+        wrong = signed(body, secret=base64.b64encode(b"other").decode())
+        self.assertEqual(self._post(body, wrong).status_code, 401)
+        old = signed(body, ts=int(time.time()) - 3600)
+        self.assertEqual(self._post(body, old).status_code, 401)
+        self.assertEqual(MeetingRecording.objects.count(), 0)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_daily_verification_ping_is_acknowledged(self):
+        self.assertEqual(self._post(b'{"test": "test"}', {}).status_code, 200)
+
+    def test_unknown_room_is_saved_without_email(self):
+        body = self._event(recording_id="rec-x", room="unknown-room")
+        self.assertEqual(self._post(body, signed(body)).status_code, 200)
+        self.assertIsNone(MeetingRecording.objects.get(daily_recording_id="rec-x").meeting)
+        self.assertEqual(len(mail.outbox), 0)
+
+    @patch("scheduling.recording_views.requests.get")
+    def test_only_participants_and_admin_get_video_link(self, mock_get):
+        mock_get.return_value = MagicMock(status_code=200, json=lambda: {"download_link": "https://daily/video.mp4"})
+        mock_get.return_value.raise_for_status = lambda: None
+        recording = MeetingRecording.objects.create(meeting=self.meeting, daily_recording_id="rec-2", room_name="meeting-99-abc")
+        url = f"/api/scheduling/recordings/{recording.id}/"
+
+        for user in (self.client_user, self.coach, self.admin):
+            self.api.force_authenticate(user)
+            response = self.api.get(url)
+            self.assertEqual(response.status_code, 200, user.username)
+            self.assertEqual(response.data["videoUrl"], "https://daily/video.mp4")
+
+        self.api.force_authenticate(self.outsider)
+        self.assertEqual(self.api.get(url).status_code, 403)
+        self.api.force_authenticate(None)
+        self.assertEqual(self.api.get(url).status_code, 401)
+
+    def test_list_shows_only_my_meetings(self):
+        MeetingRecording.objects.create(meeting=self.meeting, daily_recording_id="rec-3", room_name="meeting-99-abc")
+        self.api.force_authenticate(self.client_user)
+        self.assertEqual(len(self.api.get("/api/scheduling/recordings/").data["recordings"]), 1)
+        self.api.force_authenticate(self.outsider)
+        self.assertEqual(len(self.api.get("/api/scheduling/recordings/").data["recordings"]), 0)
