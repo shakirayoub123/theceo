@@ -1,4 +1,5 @@
 import {
+  FileSignature,
   Home,
   Users,
   BookOpen,
@@ -37,6 +38,7 @@ export const sidebarConfigs = {
     { label: 'Blogs', icon: FilePenLine, href: URLS.master.blogs },
     { label: 'Newsletters', icon: Newspaper, href: URLS.master.newsletters },
     { label: 'Referrals', icon: Newspaper, href: URLS.master.referrals },
+    { label: 'Contracts', icon: FileSignature, href: URLS.master.contracts },
     { label: 'Site Settings', icon: Settings, href: URLS.master.siteSettings },
     { label: 'Chat', icon: MessageCircle, href: URLS.chat },
 

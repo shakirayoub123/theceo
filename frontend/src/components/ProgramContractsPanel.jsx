@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Download, FileText, Trash2, Upload } from 'lucide-react'
+import { Download, FileText, Pencil, Send, Trash2, Upload, X } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import authService from '@/services/authService'
+import SendContractModal from './SendContractModal'
 
 const isRealId = (id) => id !== null && id !== undefined && /^\d+$/.test(String(id))
 
@@ -14,14 +15,18 @@ const formatSize = (bytes) => {
 
 /**
  * Sales contracts per program.
- * - Coaches (Claire & James) / admins: upload and delete (server-enforced).
- * - Sales: view and download (sending to a client is done from Potential Leads).
+ * - Admins and coaches (Claire & James): upload, edit (rename / replace file), delete.
+ * - Sales, coaches and admins: download and send a contract to a specific client.
+ * Permissions are enforced by the server.
  *
  * `programs`: [{ id, title | name }]
  */
 export default function ProgramContractsPanel({ programs = [], className = '' }) {
   const [contracts, setContracts] = useState([])
   const [canManage, setCanManage] = useState(false)
+  const [canSend, setCanSend] = useState(false)
+  const [sendContract, setSendContract] = useState(null)
+  const [editing, setEditing] = useState(null) // { contract, title, file }
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const fileInputRef = useRef(null)
@@ -32,6 +37,7 @@ export default function ProgramContractsPanel({ programs = [], className = '' })
       const data = await authService.getProgramContracts()
       setContracts(data?.contracts || [])
       setCanManage(Boolean(data?.canManage))
+      setCanSend(Boolean(data?.canSend))
     } catch (err) {
       console.error('Failed to load program contracts:', err)
       toast.error('Could not load program contracts.')
@@ -105,6 +111,34 @@ export default function ProgramContractsPanel({ programs = [], className = '' })
     }
   }
 
+  const saveEdit = async (event) => {
+    event.preventDefault()
+    const { contract, title, file } = editing
+    const newTitle = title.trim()
+    if (!newTitle) {
+      toast.error('Enter a title.')
+      return
+    }
+    const changes = {}
+    if (newTitle !== contract.title) changes.title = newTitle
+    if (file) changes.file = file
+    if (!Object.keys(changes).length) {
+      setEditing(null)
+      return
+    }
+    setBusy(true)
+    try {
+      await authService.updateProgramContract(contract.id, changes)
+      toast.success('Contract updated.')
+      setEditing(null)
+      await load()
+    } catch (err) {
+      toast.error(err?.error || err?.message || 'Update failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const download = async (contract) => {
     try {
       await authService.downloadProgramContract(contract.id, contract.fileName)
@@ -121,8 +155,8 @@ export default function ProgramContractsPanel({ programs = [], className = '' })
       </div>
       <p className='border-b border-gray-100 px-4 py-2 text-xs text-gray-500 font-exo'>
         {canManage
-          ? 'Upload the sales contract for each program (PDF or Word). Sales send it to the client from Potential Leads before final payment.'
-          : 'Contracts for each program, added by the coaching team. Use “Send Contract” in Potential Leads to email one to a client.'}
+          ? 'Upload, edit or delete the sales contract for each program (PDF or Word). Use Send to email a contract to a specific client before final payment.'
+          : 'Contracts for each program. Use Send to email one to a specific client before final payment.'}
       </p>
 
       {loading ? (
@@ -158,7 +192,7 @@ export default function ProgramContractsPanel({ programs = [], className = '' })
                 ) : (
                   <ul className='mt-2 space-y-1.5'>
                     {list.map((contract) => (
-                      <li key={contract.id} className='flex items-center gap-2'>
+                      <li key={contract.id} className='flex flex-wrap items-center gap-2'>
                         <FileText className='h-4 w-4 shrink-0 text-[#b8860b]' />
                         <span className='min-w-0 flex-1 truncate text-xs text-gray-800' title={contract.fileName}>
                           {contract.title}
@@ -175,6 +209,25 @@ export default function ProgramContractsPanel({ programs = [], className = '' })
                         >
                           <Download className='h-3.5 w-3.5' /> Download
                         </button>
+                        {canSend && (
+                          <button
+                            type='button'
+                            onClick={() => setSendContract(contract)}
+                            className='inline-flex shrink-0 items-center gap-1 rounded-md bg-[#F6B72D] px-2 py-1 text-[11px] font-semibold text-black hover:bg-[#e6a02a]'
+                          >
+                            <Send className='h-3.5 w-3.5' /> Send
+                          </button>
+                        )}
+                        {canManage && (
+                          <button
+                            type='button'
+                            disabled={busy}
+                            onClick={() => setEditing({ contract, title: contract.title, file: null })}
+                            className='inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-300 px-2 py-1 text-[11px] font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40'
+                          >
+                            <Pencil className='h-3.5 w-3.5' /> Edit
+                          </button>
+                        )}
                         {canManage && (
                           <button
                             type='button'
@@ -194,6 +247,75 @@ export default function ProgramContractsPanel({ programs = [], className = '' })
           })}
         </div>
       )}
+      <SendContractModal
+        isOpen={Boolean(sendContract)}
+        initialContract={sendContract}
+        onClose={() => setSendContract(null)}
+      />
+
+      {editing && (
+        <div
+          className='fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4'
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !busy) setEditing(null)
+          }}
+        >
+          <form
+            onSubmit={saveEdit}
+            className='w-full max-w-md overflow-hidden rounded-xl border-2 border-[#F6B72D] bg-white shadow-2xl'
+          >
+            <div className='flex items-center justify-between bg-[#F6B72D] px-5 py-3'>
+              <h2 className='text-sm font-extrabold uppercase tracking-wide text-black'>Edit Contract</h2>
+              <button type='button' onClick={() => setEditing(null)} disabled={busy} aria-label='Close' className='rounded-full p-1 hover:bg-black/10'>
+                <X className='h-4 w-4' />
+              </button>
+            </div>
+            <div className='space-y-4 p-5 font-exo'>
+              <p className='text-xs text-gray-500'>{editing.contract.programTitle}</p>
+              <label className='block text-xs font-semibold text-gray-600'>
+                Title
+                <input
+                  type='text'
+                  value={editing.title}
+                  maxLength={255}
+                  onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                  className='mt-1 w-full rounded-lg border-2 border-gray-200 px-3 py-2 text-sm focus:border-[#F6B72D] focus:outline-none'
+                />
+              </label>
+              <label className='block text-xs font-semibold text-gray-600'>
+                Replace file (optional)
+                <input
+                  type='file'
+                  accept='.pdf,.doc,.docx'
+                  onChange={(e) => setEditing({ ...editing, file: e.target.files?.[0] || null })}
+                  className='mt-1 block w-full text-xs'
+                />
+                <span className='mt-1 block font-normal text-gray-400'>
+                  Current file: {editing.contract.fileName}
+                </span>
+              </label>
+              <div className='flex justify-end gap-2 border-t border-gray-100 pt-4'>
+                <button
+                  type='button'
+                  onClick={() => setEditing(null)}
+                  disabled={busy}
+                  className='rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50'
+                >
+                  Cancel
+                </button>
+                <button
+                  type='submit'
+                  disabled={busy}
+                  className='rounded-lg bg-[#F6B72D] px-4 py-2 text-sm font-semibold text-black hover:bg-[#e6a02a] disabled:opacity-50'
+                >
+                  {busy ? 'Saving…' : 'Save changes'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
       {canManage && (
         <input
           ref={fileInputRef}

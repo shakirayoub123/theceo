@@ -1076,6 +1076,27 @@ class AuthService {
     return this.handleResponse(response)
   }
 
+  // Rename and/or replace the file of a contract (coaches/admin).
+  async updateProgramContract(contractId, { title, file } = {}) {
+    const formData = new FormData()
+    if (title !== undefined) formData.append('title', title)
+    if (file) formData.append('file', file)
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/lms/program-contracts/${contractId}/`,
+      { method: 'PATCH', headers: this.getAuthHeadersForFormData(), body: formData },
+    )
+    return this.handleResponse(response)
+  }
+
+  // Clients the logged-in user may send a contract to.
+  async getContractRecipients() {
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/lms/program-contracts/recipients/`,
+      { method: 'GET', headers: this.getAuthHeaders() },
+    )
+    return this.handleResponse(response)
+  }
+
   async deleteProgramContract(contractId) {
     const response = await this.fetchWithCredentials(
       `${this.baseURL}/lms/program-contracts/${contractId}/`,

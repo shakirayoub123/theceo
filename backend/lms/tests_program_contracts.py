@@ -118,13 +118,79 @@ class ProgramContractTests(TestCase):
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.contract_status, "signed")
 
-    def test_other_salesperson_and_coach_cannot_send(self):
+    def test_other_salesperson_and_clients_cannot_send(self):
         contract_id = self._upload(self.coach).data["id"]
         mail.outbox.clear()
-        for user in (self.other_sales, self.coach):
+        for user in (self.other_sales, self.client_user):
             self.api.force_authenticate(user=user)
             response = self.api.post(
                 f"/api/lms/program-contracts/{contract_id}/send/", {"clientUserId": self.client_user.id}, format="json"
             )
             self.assertEqual(response.status_code, 403, user.role)
         self.assertEqual(len(mail.outbox), 0)
+
+    def test_coach_and_admin_can_send_to_any_client(self):
+        contract_id = self._upload(self.coach).data["id"]
+        for user in (self.coach, self.admin):
+            mail.outbox.clear()
+            self.api.force_authenticate(user=user)
+            response = self.api.post(
+                f"/api/lms/program-contracts/{contract_id}/send/", {"clientUserId": self.client_user.id}, format="json"
+            )
+            self.assertEqual(response.status_code, 200, (user.role, response.data))
+            self.assertTrue(any(self.client_user.email in m.to for m in mail.outbox))
+
+    def test_admin_and_coach_can_rename_and_replace_file(self):
+        contract_id = self._upload(self.admin).data["id"]
+        old_name = ProgramContract.objects.get(id=contract_id).file.name
+        self.api.force_authenticate(user=self.admin)
+        renamed = self.api.patch(f"/api/lms/program-contracts/{contract_id}/", {"title": "Program 1 Contract v2"}, format="multipart")
+        self.assertEqual(renamed.status_code, 200, renamed.data)
+        self.assertEqual(renamed.data["title"], "Program 1 Contract v2")
+
+        new_bytes = PDF_BYTES + b"% v2\n"
+        self.api.force_authenticate(user=self.coach)
+        replaced = self.api.patch(
+            f"/api/lms/program-contracts/{contract_id}/",
+            {"file": SimpleUploadedFile("contract-v2.pdf", new_bytes, content_type="application/pdf")},
+            format="multipart",
+        )
+        self.assertEqual(replaced.status_code, 200, replaced.data)
+        contract = ProgramContract.objects.get(id=contract_id)
+        self.assertNotEqual(contract.file.name, old_name)
+        with contract.file.open("rb") as handle:
+            self.assertEqual(handle.read(), new_bytes)
+        self.assertEqual(contract.title, "Program 1 Contract v2")
+
+    def test_edit_rules(self):
+        contract_id = self._upload(self.coach).data["id"]
+        url = f"/api/lms/program-contracts/{contract_id}/"
+        self.api.force_authenticate(user=self.sales)
+        self.assertEqual(self.api.patch(url, {"title": "x"}, format="multipart").status_code, 403)
+        self.api.force_authenticate(user=self.admin)
+        self.assertEqual(self.api.patch(url, {"title": "   "}, format="multipart").status_code, 400)
+        self.assertEqual(self.api.patch(url, {}, format="multipart").status_code, 400)
+        bad = SimpleUploadedFile("bad.exe", b"MZ", content_type="application/octet-stream")
+        self.assertEqual(self.api.patch(url, {"file": bad}, format="multipart").status_code, 400)
+
+    def test_recipients_by_role(self):
+        unassigned = make_user("c-unassigned", "client")
+        other_sales_client = make_user("c-other-client", "client")
+        profile = Client.objects.get(user=other_sales_client)
+        profile.assigned_sales = self.other_sales
+        profile.save()
+
+        def ids(user):
+            self.api.force_authenticate(user=user)
+            response = self.api.get("/api/lms/program-contracts/recipients/")
+            self.assertEqual(response.status_code, 200)
+            return {r["userId"] for r in response.data["recipients"]}
+
+        # Sales: own + unassigned clients only.
+        self.assertEqual(ids(self.sales), {str(self.client_user.id), str(unassigned.id)})
+        # Coaches and admins: every client.
+        everyone = {str(self.client_user.id), str(unassigned.id), str(other_sales_client.id)}
+        self.assertEqual(ids(self.coach), everyone)
+        self.assertEqual(ids(self.admin), everyone)
+        self.api.force_authenticate(user=self.client_user)
+        self.assertEqual(self.api.get("/api/lms/program-contracts/recipients/").status_code, 403)

@@ -183,6 +183,7 @@ urlpatterns = [
     ),
     # Program sales contracts (coaches/admin manage; sales download + send)
     path("program-contracts/", contract_views.ProgramContractsView.as_view(), name="program-contracts"),
+    path("program-contracts/recipients/", contract_views.ProgramContractRecipientsView.as_view(), name="program-contract-recipients"),
     path("program-contracts/<int:contract_id>/", contract_views.ProgramContractDetailView.as_view(), name="program-contract-detail"),
     path("program-contracts/<int:contract_id>/download/", contract_views.ProgramContractDownloadView.as_view(), name="program-contract-download"),
     path("program-contracts/<int:contract_id>/send/", contract_views.ProgramContractSendView.as_view(), name="program-contract-send"),

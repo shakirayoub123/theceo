@@ -61,6 +61,7 @@ import TermsAndConditions from '../pages/TermsAndConditions'
 import JamesBiography from '../pages/JamesBiography'
 import Sitemap from '../pages/Sitemap'
 import RecordingPage from '@/pages/RecordingPage'
+import Contracts from '@/pages/dashboard/master/Contracts'
 
 const AppRoutes = () => {
   return (
@@ -253,6 +254,14 @@ const AppRoutes = () => {
           element={
             <ProtectedRoute allowedRoles={['master', 'admin']}>
               <AddNewsletter />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={URLS.master.contracts}
+          element={
+            <ProtectedRoute allowedRoles={['master', 'admin']}>
+              <Contracts />
             </ProtectedRoute>
           }
         />

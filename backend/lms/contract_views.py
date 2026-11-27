@@ -7,9 +7,12 @@ program the client selected, before final payment.
 Endpoints (under /api/lms/):
   GET    program-contracts/                   list (sales, trainer, admin)
   POST   program-contracts/                   multipart {programId, file, title?} (trainer, admin)
+  PATCH  program-contracts/<id>/              multipart {title?, file?} rename/replace (trainer, admin)
   DELETE program-contracts/<id>/              (trainer, admin)
   GET    program-contracts/<id>/download/     file (sales, trainer, admin)
-  POST   program-contracts/<id>/send/         {clientUserId} (sales assigned/unassigned, admin)
+  GET    program-contracts/recipients/        clients the user may send a contract to
+  POST   program-contracts/<id>/send/         {clientUserId} (sales: own/unassigned clients;
+                                              coaches & admin: any client)
 """
 
 import logging
@@ -35,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 VIEW_ROLES = {"sales", "trainer", "admin"}
 MANAGE_ROLES = {"trainer", "admin"}
+SEND_ROLES = {"sales", "trainer", "admin"}
 CONTRACT_EXTENSIONS = {"pdf", "doc", "docx"}
 
 
@@ -63,6 +67,27 @@ def _contract_data(contract):
     }
 
 
+def _validate_contract_upload(upload):
+    """Return an error message, or None if the upload is an acceptable contract file."""
+    ext = upload.name.rsplit(".", 1)[-1].lower() if "." in upload.name else ""
+    if ext not in CONTRACT_EXTENSIONS:
+        return "Contracts must be a PDF or Word document (.pdf, .doc, .docx)."
+    _, error = _validated_upload(upload)
+    return error
+
+
+def _sendable_clients(user):
+    """Clients this user may send a contract to."""
+    from people.models import Client
+
+    clients = Client.objects.select_related("user").filter(user__is_active=True, user__role="client")
+    if _role(user) == "sales":
+        from django.db.models import Q
+
+        clients = clients.filter(Q(assigned_sales=user) | Q(assigned_sales__isnull=True))
+    return clients
+
+
 class ProgramContractsView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
@@ -80,6 +105,7 @@ class ProgramContractsView(APIView):
             {
                 "contracts": [_contract_data(c) for c in contracts],
                 "canManage": _role(request.user) in MANAGE_ROLES,
+                "canSend": _role(request.user) in SEND_ROLES,
             }
         )
 
@@ -90,13 +116,7 @@ class ProgramContractsView(APIView):
         upload = request.FILES.get("file")
         if upload is None:
             return Response({"error": "Choose a contract file to upload."}, status=status.HTTP_400_BAD_REQUEST)
-        ext = upload.name.rsplit(".", 1)[-1].lower() if "." in upload.name else ""
-        if ext not in CONTRACT_EXTENSIONS:
-            return Response(
-                {"error": "Contracts must be a PDF or Word document (.pdf, .doc, .docx)."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        _, error = _validated_upload(upload)
+        error = _validate_contract_upload(upload)
         if error:
             return Response({"error": error}, status=status.HTTP_400_BAD_REQUEST)
         title = ((request.data.get("title") or "").strip() or _default_title(upload))[:255]
@@ -113,6 +133,45 @@ class ProgramContractsView(APIView):
 
 class ProgramContractDetailView(APIView):
     permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def patch(self, request, contract_id):
+        """Rename a contract and/or replace its file (coaches and admins)."""
+        if _role(request.user) not in MANAGE_ROLES:
+            return _forbidden("Only Claire, James or an admin can edit contracts.")
+        contract = get_object_or_404(ProgramContract.objects.select_related("service"), id=contract_id)
+        title = request.data.get("title")
+        upload = request.FILES.get("file")
+        if title is None and upload is None:
+            return Response({"error": "Send a new title and/or file."}, status=status.HTTP_400_BAD_REQUEST)
+
+        fields = []
+        if title is not None:
+            title = str(title).strip()
+            if not title:
+                return Response({"error": "Title cannot be empty."}, status=status.HTTP_400_BAD_REQUEST)
+            contract.title = title[:255]
+            fields.append("title")
+
+        old_file = None
+        if upload is not None:
+            error = _validate_contract_upload(upload)
+            if error:
+                return Response({"error": error}, status=status.HTTP_400_BAD_REQUEST)
+            old_file = contract.file.name
+            contract.file = upload
+            contract.file_size = upload.size or 0
+            contract.uploaded_by = request.user
+            fields += ["file", "file_size", "uploaded_by"]
+
+        contract.save(update_fields=fields)
+        if old_file and old_file != contract.file.name:
+            try:
+                contract.file.storage.delete(old_file)
+            except Exception:
+                logger.warning("Could not remove replaced contract file %s", old_file)
+        logger.info("Contract %s edited by %s (%s)", contract.id, request.user.id, ", ".join(fields))
+        return Response(_contract_data(contract), status=status.HTTP_200_OK)
 
     def delete(self, request, contract_id):
         if _role(request.user) not in MANAGE_ROLES:
@@ -148,6 +207,32 @@ class ProgramContractDownloadView(APIView):
         )
 
 
+class ProgramContractRecipientsView(APIView):
+    """Clients the logged-in user may send a contract to."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if _role(request.user) not in SEND_ROLES:
+            return _forbidden("You cannot send contracts.")
+        clients = _sendable_clients(request.user).order_by("first_name", "last_name")[:1000]
+        return Response(
+            {
+                "recipients": [
+                    {
+                        "userId": str(c.user_id),
+                        "name": (c.full_name or "").strip() or c.user.email,
+                        "email": c.user.email or c.email or "",
+                        "programStatus": c.program_status,
+                        "contractStatus": c.contract_status,
+                        "programOfInterest": c.program_of_interest or "",
+                    }
+                    for c in clients
+                ]
+            }
+        )
+
+
 class ProgramContractSendView(APIView):
     """Email a contract to a client and mark their contract status as sent."""
 
@@ -157,8 +242,8 @@ class ProgramContractSendView(APIView):
         from people.models import Client
 
         role = _role(request.user)
-        if role not in {"sales", "admin"}:
-            return _forbidden("Only sales or an admin can send contracts to clients.")
+        if role not in SEND_ROLES:
+            return _forbidden("Only sales, coaches or an admin can send contracts to clients.")
         contract = get_object_or_404(ProgramContract.objects.select_related("service"), id=contract_id)
         client = get_object_or_404(
             Client.objects.select_related("user", "assigned_sales"), user__id=request.data.get("clientUserId")
