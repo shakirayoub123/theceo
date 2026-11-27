@@ -90,6 +90,39 @@ CLIENT_CALENDAR_URL = "https://theceoinfluencers.com/client-dashboard/calendar"
 CLIENT_DASHBOARD_PROCESS_VIDEO_URL = "https://theceoinfluencers.com/videos/intro-video.mp4"
 CLIENT_ASSESSMENT_URL = "https://assessment.theceoinfluencers.com"
 CLIENT_SUPPORT_EMAIL = INFO_EMAIL
+CLIENT_CREDENTIALS_SUBJECT = "Your New Account Credentials - The CEO Influencers"
+
+
+def client_credentials_message(user, temporary_password=None, sales_user=None):
+    """Client-approved "New Account Credentials" email body.
+
+    Used for new accounts (Sales > Add Client) and after payment. The login form
+    signs in by email, so the email is shown as the username. When the client
+    already has a working password (temporary_password is None) the password
+    line tells them to keep using it instead of issuing a new one.
+    """
+    first_name = (user.first_name or "").strip() or "there"
+    salesperson_name = _display_name(sales_user) if sales_user else "our sales team"
+    salesperson_email = sales_user.email if sales_user and sales_user.email else CLIENT_SUPPORT_EMAIL
+    password_line = (
+        f"Temporary password: {temporary_password}\n"
+        if temporary_password
+        else "Password: please use your existing password\n"
+    )
+    return (
+        f"Hi {first_name},\n\n"
+        "A client account is ready for you at The CEO Influencers.\n\n"
+        f"You have been assigned to {salesperson_name} who will be your point of contact. "
+        f"You can reach them at {salesperson_email}.\n\n"
+        "Sign in using:\n"
+        f"Username: {user.email}\n"
+        f"Email: {user.email}\n"
+        f"{password_line}"
+        f"Login page: {CLIENT_LOGIN_URL}\n\n"
+        f"Please complete your assessment at {CLIENT_ASSESSMENT_URL}.\n\n"
+        "If you have trouble signing in, use the Forgot Password option on the login page "
+        f"with this same email address: {CLIENT_FORGOT_PASSWORD_URL}"
+    )
 
 
 def _display_name(user):
@@ -564,45 +597,16 @@ def send_paid_client_credentials_once(stripe_payment, user, service=None):
     if metadata.get("paid_client_credentials_email_sent"):
         return
 
-    first_name = (user.first_name or "").strip() or "there"
-    program_name = service.title if service else metadata.get("program_title", "your program")
     temporary_password = None
     if user.last_login is None:
         temporary_password = user.generate_strong_password()
-
-    if temporary_password:
-        login_lines = (
-            f"Username: {user.username}\n"
-            f"Email: {user.email}\n"
-            f"Temporary password: {temporary_password}\n"
-            f"Login page: {CLIENT_LOGIN_URL}\n\n"
-            "This temporary password replaces any password sent to you earlier. "
-            "If you have trouble signing in, use the Forgot Password option on the login page "
-            f"with this same email address: {CLIENT_FORGOT_PASSWORD_URL}\n\n"
-        )
-    else:
-        login_lines = (
-            f"Email: {user.email}\n"
-            f"Login page: {CLIENT_LOGIN_URL}\n\n"
-            "Please sign in with the password you already use. If you don't remember it, use the "
-            f"Forgot Password option on the login page with this same email address: "
-            f"{CLIENT_FORGOT_PASSWORD_URL}\n\n"
-        )
-
-    message = (
-        f"Hi {first_name},\n\n"
-        f"Your client account for {program_name} is ready. Use the details below to sign in to your "
-        "Client Dashboard.\n\n"
-        f"{login_lines}"
-        f"Client Dashboard: {CLIENT_DASHBOARD_URL}\n\n"
-        "You will also receive a welcome email from your coaching influencer advisor team.\n\n"
-        f"For support, contact {CLIENT_SUPPORT_EMAIL}.\n\n"
-        "Best regards,\n"
-        "The CEO Influencers Team"
+    profile = getattr(user, "client_profile", None)
+    message = client_credentials_message(
+        user, temporary_password, getattr(profile, "assigned_sales", None)
     )
     try:
         sent = EmailMessage(
-            subject="Your New Account Credentials - The CEO Influencers",
+            subject=CLIENT_CREDENTIALS_SUBJECT,
             body=message,
             from_email=settings.DEFAULT_FROM_EMAIL,
             to=[user.email],
@@ -3828,29 +3832,8 @@ class SalesCreateClientView(APIView):
     permission_classes = [IsAuthenticated, IsSales]
 
     def _send_client_onboarding_email(self, user, temporary_password, sales_user=None):
-        first_name = (user.first_name or "").strip() or "there"
-        salesperson_name = _display_name(sales_user) if sales_user else "our sales team"
-        salesperson_email = (
-            sales_user.email
-            if sales_user and sales_user.email
-            else CLIENT_SUPPORT_EMAIL
-        )
-        subject = "Your New Account Credentials - The CEO Influencers"
-        message = (
-            f"Hi {first_name},\n\n"
-            "A client account is ready for you at The CEO Influencers.\n\n"
-            f"You have been assigned to {salesperson_name} who will be your point of contact. "
-            f"You can reach them at {salesperson_email}.\n\n"
-            "Sign in using:\n"
-            f"Username: {user.username}\n"
-            f"Email: {user.email}\n"
-            f"Temporary password: {temporary_password}\n"
-            f"Login page: {CLIENT_LOGIN_URL}\n\n"
-            f"Please complete your assessment at {CLIENT_ASSESSMENT_URL}.\n\n"
-            "If you have trouble signing in, use the Forgot Password option on the login page "
-            f"with this same email address: {CLIENT_FORGOT_PASSWORD_URL}\n\n"
-            "If you have any questions, reply to this email and our team will assist you."
-        )
+        subject = CLIENT_CREDENTIALS_SUBJECT
+        message = client_credentials_message(user, temporary_password, sales_user)
         sent = send_mail(
             subject=subject,
             message=message,

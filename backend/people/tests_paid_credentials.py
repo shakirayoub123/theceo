@@ -38,7 +38,7 @@ class PaidClientCredentialsEmailTests(TestCase):
         body = mail.outbox[0].body
         self.assertEqual(mail.outbox[0].subject, SUBJECT)
         self.assertNotIn("Temporary password", body)
-        self.assertIn("password you already use", body)
+        self.assertIn("Password: please use your existing password", body)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("OriginalPass123!"))
 
