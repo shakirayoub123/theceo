@@ -173,6 +173,14 @@ class LoginView(APIView):
             )
 
         reset_login_failures(email)
+        # Record the login (used to decide whether a client still needs a
+        # temporary password in their post-payment credentials email).
+        try:
+            from django.contrib.auth.models import update_last_login
+
+            update_last_login(None, user)
+        except Exception:
+            pass
         refresh = RefreshToken.for_user(user)
         response = Response(
             {"status": "Login successful", "user_id": user.id},

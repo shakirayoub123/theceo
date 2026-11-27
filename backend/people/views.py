@@ -551,6 +551,79 @@ def send_payment_thank_you_once(
         )
 
 
+def send_paid_client_credentials_once(stripe_payment, user, service=None):
+    """Email the client their login details after payment (once per payment).
+
+    Order after payment: Payment Confirmation -> New Account Credentials -> Welcome.
+    A client who has never logged in gets a fresh temporary password; a client
+    who already logged in keeps their password (so they are never locked out).
+    """
+    if not stripe_payment or not user or not user.email:
+        return
+
+    metadata = stripe_payment.metadata if isinstance(stripe_payment.metadata, dict) else {}
+    if metadata.get("paid_client_credentials_email_sent"):
+        return
+
+    first_name = (user.first_name or "").strip() or "there"
+    program_name = service.title if service else metadata.get("program_title", "your program")
+    temporary_password = None
+    if user.last_login is None:
+        temporary_password = user.generate_strong_password()
+
+    if temporary_password:
+        login_lines = (
+            f"Username: {user.username}\n"
+            f"Email: {user.email}\n"
+            f"Temporary password: {temporary_password}\n"
+            f"Login page: {CLIENT_LOGIN_URL}\n\n"
+            "This temporary password replaces any password sent to you earlier. "
+            "If you have trouble signing in, use the Forgot Password option on the login page "
+            f"with this same email address: {CLIENT_FORGOT_PASSWORD_URL}\n\n"
+        )
+    else:
+        login_lines = (
+            f"Email: {user.email}\n"
+            f"Login page: {CLIENT_LOGIN_URL}\n\n"
+            "Please sign in with the password you already use. If you don't remember it, use the "
+            f"Forgot Password option on the login page with this same email address: "
+            f"{CLIENT_FORGOT_PASSWORD_URL}\n\n"
+        )
+
+    message = (
+        f"Hi {first_name},\n\n"
+        f"Your client account for {program_name} is ready. Use the details below to sign in to your "
+        "Client Dashboard.\n\n"
+        f"{login_lines}"
+        f"Client Dashboard: {CLIENT_DASHBOARD_URL}\n\n"
+        "You will also receive a welcome email from your coaching influencer advisor team.\n\n"
+        f"For support, contact {CLIENT_SUPPORT_EMAIL}.\n\n"
+        "Best regards,\n"
+        "The CEO Influencers Team"
+    )
+    try:
+        sent = EmailMessage(
+            subject="Your New Account Credentials - The CEO Influencers",
+            body=message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[user.email],
+        ).send(fail_silently=False)
+    except Exception:
+        logger.exception("Failed to send post-payment credentials email to user %s", user.id)
+        return
+    if sent:
+        metadata["paid_client_credentials_email_sent"] = True
+        metadata["paid_client_credentials_email_sent_at"] = timezone.now().isoformat()
+        metadata["paid_client_credentials_new_password"] = bool(temporary_password)
+        stripe_payment.metadata = metadata
+        stripe_payment.save(update_fields=["metadata"])
+        logger.info(
+            "Sent post-payment credentials email to %s (new temporary password: %s)",
+            user.email,
+            bool(temporary_password),
+        )
+
+
 def _get_client_payment_notification_users(user):
     client_profile = getattr(user, "client_profile", None)
     staff_users = []
@@ -674,6 +747,8 @@ def finalize_successful_client_payment(
         service=service,
         first_meeting=first_meeting,
     )
+    # 2nd email: login details (between payment confirmation and welcome).
+    send_paid_client_credentials_once(stripe_payment, user, service=service)
     send_paid_client_welcome_email_once(
         stripe_payment,
         user,

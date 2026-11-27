@@ -412,6 +412,27 @@ class SalesPaymentJourneyTests(TestCase):
         self.assertIn("Payment Confirmed - The CEO Influencers", subjects)
         self.assertIn("Welcome to Your CEO Influencers Program", subjects)
 
+        # Client emails arrive in the agreed order:
+        # Payment Confirmation -> New Account Credentials -> Welcome.
+        client_subjects = [m.subject for m in mail.outbox if m.to == [self.user.email]]
+        self.assertEqual(
+            client_subjects,
+            [
+                "Payment Confirmed - The CEO Influencers",
+                "Your New Account Credentials - The CEO Influencers",
+                "Welcome to Your CEO Influencers Program",
+            ],
+        )
+        credentials_email = next(
+            m for m in mail.outbox if m.subject == "Your New Account Credentials - The CEO Influencers"
+        )
+        # Never logged in -> a fresh temporary password that actually works.
+        password_line = next(
+            line for line in credentials_email.body.splitlines() if line.startswith("Temporary password: ")
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(password_line.split(": ", 1)[1]))
+
         payment_email = next(
             email
             for email in mail.outbox
