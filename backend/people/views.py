@@ -408,9 +408,8 @@ def send_paid_client_welcome_email_once(
         return
 
     client_name = (user.get_full_name() or "").strip() or (user.first_name or "").strip() or "there"
-    # Only coach accounts are presented as the coaching team (not admin mailboxes).
-    full_team = _service_coaching_team(service)
-    coaching_team = [m for m in full_team if getattr(m, "role", "") == "trainer"] or full_team
+    # Client-approved format lists the program's whole team (owner + advisors).
+    coaching_team = _service_coaching_team(service)
 
     # Advisory team intro paragraph uses the dynamically assigned advisor names.
     if coaching_team:
