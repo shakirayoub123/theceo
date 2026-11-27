@@ -2555,7 +2555,7 @@ class ClientOverviewView(APIView):
         # Group meetings by date
         meetings_by_date = {}
         for meeting in recent_meetings:
-            date_str = meeting.scheduled_at.date().isoformat()
+            date_str = timezone.localtime(meeting.scheduled_at).date().isoformat()
             if date_str not in meetings_by_date:
                 meetings_by_date[date_str] = 0
             meetings_by_date[date_str] += 1
@@ -3376,7 +3376,7 @@ class CancelMeetingView(APIView):
             if hasattr(meeting, "attendees"):
                 meeting_title = getattr(meeting, "title", "Scheduled Session")
                 scheduled_time_str = (
-                    meeting.scheduled_at.strftime("%B %d, %Y at %I:%M %p")
+                    timezone.localtime(meeting.scheduled_at).strftime("%B %d, %Y at %I:%M %p %Z")
                     if hasattr(meeting, "scheduled_at") and meeting.scheduled_at
                     else "your scheduled time"
                 )
@@ -4074,7 +4074,7 @@ class SalesCalendarView(APIView):
         meetings_by_date = {}
 
         for meeting in sales_meetings:
-            meeting_date = meeting.scheduled_at.date().isoformat()  # YYYY-MM-DD format
+            meeting_date = timezone.localtime(meeting.scheduled_at).date().isoformat()  # YYYY-MM-DD format
 
             if meeting_date not in meetings_by_date:
                 meetings_by_date[meeting_date] = []

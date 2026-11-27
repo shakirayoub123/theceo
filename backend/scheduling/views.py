@@ -332,7 +332,7 @@ class ScheduleMeetingView(APIView):
             MeetingAttendee.objects.bulk_create(attendees)
 
         # Create notifications for all attendees
-        meeting_time = meeting.scheduled_at.strftime("%I:%M %p on %B %d, %Y")
+        meeting_time = timezone.localtime(meeting.scheduled_at).strftime("%I:%M %p %Z on %B %d, %Y")
         meeting_title = meeting.title
         organizer_name = request.user.get_full_name() or request.user.username
 
@@ -517,7 +517,7 @@ class CalendarView(APIView):
         # Group meetings by date
         meetings_by_date = {}
         for meeting in meetings_qs:
-            meeting_date_str = meeting.scheduled_at.date().isoformat()
+            meeting_date_str = timezone.localtime(meeting.scheduled_at).date().isoformat()
             if meeting_date_str not in meetings_by_date:
                 meetings_by_date[meeting_date_str] = []
             meetings_by_date[meeting_date_str].append(format_meeting_for_calendar(meeting))
@@ -603,7 +603,7 @@ class TrainerCalendarView(APIView):
 
         # Process appointments
         for appointment in appointments:
-            event_date = appointment.scheduled_at.date()
+            event_date = timezone.localtime(appointment.scheduled_at).date()
 
             if event_date not in events_by_date:
                 events_by_date[event_date] = []
@@ -618,8 +618,8 @@ class TrainerCalendarView(APIView):
                 "status": appointment.status,
                 "notes": appointment.notes,
                 "color": "#27ae60",  # Green for appointments
-                "time_display": appointment.scheduled_at.strftime("%I:%M %p"),
-                "end_time_display": (
+                "time_display": timezone.localtime(appointment.scheduled_at).strftime("%I:%M %p"),
+                "end_time_display": timezone.localtime(
                     appointment.scheduled_at + appointment.duration
                 ).strftime("%I:%M %p"),
             }
@@ -629,7 +629,7 @@ class TrainerCalendarView(APIView):
         # Process meetings
         for attendee in meeting_attendances:
             meeting = attendee.meeting
-            event_date = meeting.scheduled_at.date()
+            event_date = timezone.localtime(meeting.scheduled_at).date()
 
             if event_date not in events_by_date:
                 events_by_date[event_date] = []
@@ -661,7 +661,7 @@ class TrainerCalendarView(APIView):
                 "my_role": attendee.role,
                 "is_confirmed": attendee.is_confirmed,
                 "color": meeting_colors.get(meeting.meeting_type.name, "#3174ad"),
-                "time_display": meeting.scheduled_at.strftime("%I:%M %p"),
+                "time_display": timezone.localtime(meeting.scheduled_at).strftime("%I:%M %p"),
                 "end_time_display": (meeting.scheduled_at + meeting.duration).strftime(
                     "%I:%M %p"
                 ),
@@ -833,7 +833,7 @@ class TrainerScheduleMeetingView(APIView):
                 MeetingAttendee.objects.bulk_create(attendees)
 
             # Create notifications for all attendees
-            meeting_time = scheduled_at.strftime("%I:%M %p on %B %d, %Y")
+            meeting_time = timezone.localtime(scheduled_at).strftime("%I:%M %p %Z on %B %d, %Y")
             meeting_title = data["meeting_title"]
             trainer_name = request.user.get_full_name() or request.user.username
             client_name = client.get_full_name() or client.username

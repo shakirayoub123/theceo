@@ -390,8 +390,8 @@ class ClientServiceDetailSerializer(serializers.ModelSerializer):
             meetings_data.append(
                 {
                     "id": meeting.id,
-                    "date": meeting.scheduled_at.date().isoformat(),
-                    "time": meeting.scheduled_at.strftime("%H:%M"),
+                    "date": timezone.localtime(meeting.scheduled_at).date().isoformat(),
+                    "time": timezone.localtime(meeting.scheduled_at).strftime("%H:%M"),
                     "status": meeting.status,
                 }
             )

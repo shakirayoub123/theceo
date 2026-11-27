@@ -342,7 +342,7 @@ class TrainerCalendarView(APIView):
         meetings_by_date = {}
 
         for meeting in trainer_meetings:
-            meeting_date = meeting.scheduled_at.date().isoformat()  # YYYY-MM-DD format
+            meeting_date = timezone.localtime(meeting.scheduled_at).date().isoformat()  # YYYY-MM-DD format
 
             if meeting_date not in meetings_by_date:
                 meetings_by_date[meeting_date] = []

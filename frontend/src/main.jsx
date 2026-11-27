@@ -6,6 +6,9 @@ import App from './App'
 import { AuthProvider } from './contexts/AuthContext'
 import './index.css'
 import './i18n'
+import { installTimezoneHeader } from './lib/timezoneHeader'
+
+installTimezoneHeader()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <HelmetProvider>

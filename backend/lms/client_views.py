@@ -101,8 +101,8 @@ def _format_dashboard_meeting(meeting, client_user, sales_advisor_name=""):
         "id": meeting.id,
         "title": meeting.title,
         "scheduledAt": meeting.scheduled_at.isoformat(),
-        "date": meeting.scheduled_at.date().isoformat(),
-        "time": meeting.scheduled_at.strftime("%I:%M %p"),
+        "date": timezone.localtime(meeting.scheduled_at).date().isoformat(),
+        "time": timezone.localtime(meeting.scheduled_at).strftime("%I:%M %p"),
         "meetingType": meeting.meeting_type.name if meeting.meeting_type else "",
         "program": service.title if service else "General Consultation",
         "programName": service.title if service else "General Consultation",
@@ -293,8 +293,8 @@ class ClientOverviewView(APIView):
                     "id": discovery_meeting.id,
                     "title": discovery_meeting.title,
                     "scheduledAt": discovery_meeting.scheduled_at.isoformat(),
-                    "date": discovery_meeting.scheduled_at.date().isoformat(),
-                    "time": discovery_meeting.scheduled_at.strftime("%I:%M %p"),
+                    "date": timezone.localtime(discovery_meeting.scheduled_at).date().isoformat(),
+                    "time": timezone.localtime(discovery_meeting.scheduled_at).strftime("%I:%M %p"),
                     "meetingType": discovery_meeting.meeting_type.name,
                     "salesAdvisor": _display_name(sales_attendee.user)
                     if sales_attendee
@@ -733,7 +733,7 @@ class ClientCalendarView(APIView):
 
             for meeting in client_meetings:
                 meeting_date = (
-                    meeting.scheduled_at.date().isoformat()
+                    timezone.localtime(meeting.scheduled_at).date().isoformat()
                 )  # YYYY-MM-DD format
 
                 if meeting_date not in meetings_by_date:
@@ -821,7 +821,7 @@ class ClientCalendarView(APIView):
                     else None,
                     "status": meeting.status,
                     "clientName": f"{client_user.first_name} {client_user.last_name}".strip(),
-                    "time": meeting.scheduled_at.strftime("%I:%M %p"),
+                    "time": timezone.localtime(meeting.scheduled_at).strftime("%I:%M %p"),
                     "type": meeting_type_code,
                 }
 
@@ -1064,7 +1064,7 @@ class ClientScheduleMeetingView(APIView):
         for attendee in attendees:
             # Create notification for each attendee
             notification_title = f"New Meeting: {meeting.title}"
-            notification_message = f"You have been invited to a meeting on {meeting.scheduled_at.strftime('%Y-%m-%d at %H:%M')}. Duration: {meeting.duration}."
+            notification_message = f"You have been invited to a meeting on {timezone.localtime(meeting.scheduled_at).strftime('%Y-%m-%d at %H:%M %Z')}. Duration: {meeting.duration}."
 
             Notification.objects.create(
                 user=attendee.user,
@@ -1154,6 +1154,7 @@ class ClientTrainerScheduleView(APIView):
             # Create a dictionary to track busy slots per trainer per day
             busy_slots = {}
             for meeting_datetime, trainer_id in trainer_meetings:
+                meeting_datetime = timezone.localtime(meeting_datetime)
                 meeting_date = meeting_datetime.date().strftime("%d-%m-%Y")
                 meeting_time = meeting_datetime.strftime("%H:%M")
 

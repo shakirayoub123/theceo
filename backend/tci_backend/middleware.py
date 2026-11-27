@@ -79,3 +79,36 @@ class IPBanMiddleware:
                 cache.set(history_key, history, timeout=self.duration)
 
         return self.get_response(request)
+
+
+class UserTimezoneMiddleware:
+    """Use the viewer's own time zone for this request.
+
+    The frontend sends its IANA zone (e.g. "Europe/Madrid") in the
+    X-Timezone header. Meeting times typed into booking forms are then saved in
+    that zone, and times returned by the API are converted to it, so everyone
+    sees meetings in their own local time. Unknown/missing zones fall back to
+    the default (UTC).
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        from django.utils import timezone
+
+        name = (request.META.get("HTTP_X_TIMEZONE") or "").strip()
+        activated = False
+        if name and len(name) <= 64:
+            try:
+                timezone.activate(ZoneInfo(name))
+                activated = True
+            except (ZoneInfoNotFoundError, ValueError):
+                activated = False
+        try:
+            return self.get_response(request)
+        finally:
+            if activated:
+                timezone.deactivate()

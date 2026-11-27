@@ -2486,7 +2486,7 @@ class SalesScheduleMeetingView(APIView):
             )
 
             # Create notifications for all attendees
-            meeting_time = meeting.scheduled_at.strftime("%I:%M %p on %B %d, %Y")
+            meeting_time = timezone.localtime(meeting.scheduled_at).strftime("%I:%M %p %Z on %B %d, %Y")
 
             # Notification for client
             Notification.objects.create(

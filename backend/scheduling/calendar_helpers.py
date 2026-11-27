@@ -278,7 +278,7 @@ def format_meeting_for_calendar(meeting):
         "call_type": call_type,
         "clientName": client_name,
         "client_name": client_name,
-        "time": meeting.scheduled_at.strftime("%I:%M %p"),
+        "time": timezone.localtime(meeting.scheduled_at).strftime("%I:%M %p"),
         "scheduled_at": meeting.scheduled_at.isoformat(),
         "duration_minutes": duration_min,
         "status": meeting.status,

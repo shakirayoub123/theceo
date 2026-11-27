@@ -97,6 +97,7 @@ MIDDLEWARE = [
     "tci_backend.middleware.IPBanMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "tci_backend.middleware.UserTimezoneMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -218,7 +219,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",  # dev server origin for local testing
 ]
 
-CORS_ALLOW_HEADERS = list(default_headers) + ["range"]
+CORS_ALLOW_HEADERS = list(default_headers) + ["range", "x-timezone"]
 CORS_EXPOSE_HEADERS = ["Content-Length", "Accept-Ranges", "Content-Range"]
 CORS_ALLOW_ALL_ORIGINS = False  # Never use True in production
 CORS_ALLOW_CREDENTIALS = True

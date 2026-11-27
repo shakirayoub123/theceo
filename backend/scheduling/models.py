@@ -377,7 +377,7 @@ class Meeting(models.Model):
 
         Title: {self.title}
         Type: {self.meeting_type.name}
-        Date & Time: {self.scheduled_at.strftime("%Y-%m-%d %H:%M")}
+        Date & Time: {timezone.localtime(self.scheduled_at).strftime("%Y-%m-%d %H:%M %Z")}
         Duration: {self.duration}
         Location: {self.location or "TBD"}
 
