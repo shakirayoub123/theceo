@@ -66,6 +66,12 @@ export function DashboardSidebar({
               )}
               onClick={() => {
                 const isLogout = /logout/i.test(String(item.href || item.label))
+                // External links (e.g. the Django admin database) open in a new tab.
+                if (item.external) {
+                  window.open(item.href, '_blank', 'noopener,noreferrer')
+                  if (onItemClick) onItemClick(item)
+                  return
+                }
                 // During a video call, open Chat in a new tab so the call keeps running.
                 if (item.label === 'Chat' && isInMeetingThisTab()) {
                   window.open(item.href, '_blank', 'noopener')

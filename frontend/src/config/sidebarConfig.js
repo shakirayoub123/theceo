@@ -1,4 +1,5 @@
 import {
+  Database,
   FileSignature,
   Home,
   Users,
@@ -39,6 +40,12 @@ export const sidebarConfigs = {
     { label: 'Newsletters', icon: Newspaper, href: URLS.master.newsletters },
     { label: 'Referrals', icon: Newspaper, href: URLS.master.referrals },
     { label: 'Contracts', icon: FileSignature, href: URLS.master.contracts },
+    {
+      label: 'Database',
+      icon: Database,
+      href: 'https://theceoinfluencers.com/admin/accounts/user/',
+      external: true,
+    },
     { label: 'Site Settings', icon: Settings, href: URLS.master.siteSettings },
     { label: 'Chat', icon: MessageCircle, href: URLS.chat },
 
