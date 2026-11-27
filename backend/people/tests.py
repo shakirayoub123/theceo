@@ -469,10 +469,14 @@ class SalesPaymentJourneyTests(TestCase):
         )
         self.assertIn("review your program overview and correlated learning session modules", welcome_email.body)
         # Coach names and direct contact info, in the sales sign-up email style.
-        self.assertIn("who will be your coaches and points of contact", welcome_email.body)
-        for coach in (self.trainer, self.advisor):
-            self.assertIn(
-                f"- {coach.get_full_name().strip() or coach.email}: {coach.email}",
-                welcome_email.body,
-            )
+        # Final approved text: fixed coaching team, 12 months, 2 coaches.
+        self.assertIn(
+            "comprised of Dr. Claire Keogh and James Armstrong who are ready to fully support your "
+            "client journey to success over the next 12 months. They will be your 2 coaches and "
+            "primary points of contact.",
+            welcome_email.body,
+        )
+        self.assertIn("- Claire Keogh: claire.keogh@theceoinfluencers.com", welcome_email.body)
+        self.assertIn("- James Armstrong: james.armstrong@theceoinfluencers.com", welcome_email.body)
+        self.assertNotIn("- info@theceoinfluencers.com:", welcome_email.body)
         mock_send_ops_email.assert_called_once()

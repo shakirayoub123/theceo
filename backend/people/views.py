@@ -441,28 +441,16 @@ def send_paid_client_welcome_email_once(
         return
 
     client_name = (user.get_full_name() or "").strip() or (user.first_name or "").strip() or "there"
-    # Client-approved format lists the program's whole team (owner + advisors).
-    coaching_team = _service_coaching_team(service)
-
-    # Advisory team intro paragraph uses the dynamically assigned advisor names.
-    if coaching_team:
-        team_names = " and ".join(_display_name(m) for m in coaching_team)
-        team_intro = (
-            f"Your new coaching influencer advisory team will be comprised of {team_names} "
-            f"who {'are' if len(coaching_team) > 1 else 'is'} ready to fully support your full "
-            "cycle new client journey to success."
-        )
-    else:
-        team_intro = (
-            "Your new coaching influencer advisory team is ready to fully support "
-            "your full cycle new client journey to success."
-        )
-
-    # Coach contact block, in the same style as the sales "point of contact" line
-    # of the new client sign-up email: coach names plus their direct emails.
-    coach_contact_block = _coach_contact_block(coaching_team)
-    if coach_contact_block:
-        team_intro = f"{team_intro}\n\n{coach_contact_block}"
+    # Final client-approved text: the coaching team is always Dr. Claire Keogh
+    # and James Armstrong (see also frontend config/influencers.js).
+    team_intro = (
+        "Your new coaching influencer advisory team will be comprised of Dr. Claire Keogh and "
+        "James Armstrong who are ready to fully support your client journey to success over the "
+        "next 12 months. They will be your 2 coaches and primary points of contact.\n\n"
+        "You can reach them directly at:\n"
+        "- Claire Keogh: claire.keogh@theceoinfluencers.com\n"
+        "- James Armstrong: james.armstrong@theceoinfluencers.com"
+    )
 
     dashboard_video_url = getattr(
         settings,
