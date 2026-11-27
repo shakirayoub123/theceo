@@ -1081,7 +1081,7 @@ export default function CoachingDashboard() {
       {/* Recordings of meetings this coach took part in (hidden when none) */}
       <MeetingRecordings />
 
-      {/* Program sales contracts: Claire & James add/delete */}
+      {/* Program sales contracts: coaches download and send (admins manage) */}
       <ProgramContractsPanel programs={allPrograms} />
 
       {/* Metrics row */}

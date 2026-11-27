@@ -15,7 +15,7 @@ const formatSize = (bytes) => {
 
 /**
  * Sales contracts per program.
- * - Admins and coaches (Claire & James): upload, edit (rename / replace file), delete.
+ * - Admins only: upload, edit (rename / replace file), delete.
  * - Sales, coaches and admins: download and send a contract to a specific client.
  * Permissions are enforced by the server.
  *

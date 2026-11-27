@@ -1,14 +1,14 @@
 """Program sales contracts.
 
-Coaches (Claire & James, role "trainer") and admins add/delete a contract per
-program. Sales (and admins) download contracts and email one to a client for the
+Admins upload, edit and delete the contract for each program. Coaches and
+sales (and admins) download contracts and email one to a client for the
 program the client selected, before final payment.
 
 Endpoints (under /api/lms/):
   GET    program-contracts/                   list (sales, trainer, admin)
-  POST   program-contracts/                   multipart {programId, file, title?} (trainer, admin)
-  PATCH  program-contracts/<id>/              multipart {title?, file?} rename/replace (trainer, admin)
-  DELETE program-contracts/<id>/              (trainer, admin)
+  POST   program-contracts/                   multipart {programId, file, title?} (admin only)
+  PATCH  program-contracts/<id>/              multipart {title?, file?} rename/replace (admin only)
+  DELETE program-contracts/<id>/              (admin only)
   GET    program-contracts/<id>/download/     file (sales, trainer, admin)
   GET    program-contracts/recipients/        clients the user may send a contract to
   POST   program-contracts/<id>/send/         {clientUserId} (sales: own/unassigned clients;
@@ -37,7 +37,7 @@ from .models import ProgramContract, Service
 logger = logging.getLogger(__name__)
 
 VIEW_ROLES = {"sales", "trainer", "admin"}
-MANAGE_ROLES = {"trainer", "admin"}
+MANAGE_ROLES = {"admin"}  # upload / edit / delete: admins only
 SEND_ROLES = {"sales", "trainer", "admin"}
 CONTRACT_EXTENSIONS = {"pdf", "doc", "docx"}
 
@@ -111,7 +111,7 @@ class ProgramContractsView(APIView):
 
     def post(self, request):
         if _role(request.user) not in MANAGE_ROLES:
-            return _forbidden("Only Claire, James or an admin can add contracts.")
+            return _forbidden("Only an admin can add contracts.")
         service = get_object_or_404(Service, id=request.data.get("programId"))
         upload = request.FILES.get("file")
         if upload is None:
@@ -138,7 +138,7 @@ class ProgramContractDetailView(APIView):
     def patch(self, request, contract_id):
         """Rename a contract and/or replace its file (coaches and admins)."""
         if _role(request.user) not in MANAGE_ROLES:
-            return _forbidden("Only Claire, James or an admin can edit contracts.")
+            return _forbidden("Only an admin can edit contracts.")
         contract = get_object_or_404(ProgramContract.objects.select_related("service"), id=contract_id)
         title = request.data.get("title")
         upload = request.FILES.get("file")
@@ -175,7 +175,7 @@ class ProgramContractDetailView(APIView):
 
     def delete(self, request, contract_id):
         if _role(request.user) not in MANAGE_ROLES:
-            return _forbidden("Only Claire, James or an admin can delete contracts.")
+            return _forbidden("Only an admin can delete contracts.")
         contract = get_object_or_404(ProgramContract, id=contract_id)
         title = contract.title
         stored = contract.file

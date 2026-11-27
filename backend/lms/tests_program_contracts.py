@@ -58,27 +58,38 @@ class ProgramContractTests(TestCase):
             format="multipart",
         )
 
-    def test_coach_and_admin_can_add_and_delete(self):
-        for user in (self.coach, self.admin):
-            response = self._upload(user)
-            self.assertEqual(response.status_code, 201, response.data)
-            contract_id = response.data["id"]
-            self.assertEqual(self.api.delete(f"/api/lms/program-contracts/{contract_id}/").status_code, 200)
+    def test_admin_can_add_and_delete(self):
+        response = self._upload(self.admin)
+        self.assertEqual(response.status_code, 201, response.data)
+        contract_id = response.data["id"]
+        self.assertEqual(self.api.delete(f"/api/lms/program-contracts/{contract_id}/").status_code, 200)
         self.assertEqual(ProgramContract.objects.count(), 0)
 
-    def test_sales_and_clients_cannot_add_or_delete(self):
-        self.assertEqual(self._upload(self.sales).status_code, 403)
-        self.assertEqual(self._upload(self.client_user).status_code, 403)
-        contract_id = self._upload(self.coach).data["id"]
-        self.api.force_authenticate(user=self.sales)
-        self.assertEqual(self.api.delete(f"/api/lms/program-contracts/{contract_id}/").status_code, 403)
-        self.assertTrue(ProgramContract.objects.filter(id=contract_id).exists())
+    def test_coaches_sales_and_clients_cannot_add_edit_or_delete(self):
+        for user in (self.coach, self.sales, self.client_user):
+            self.assertEqual(self._upload(user).status_code, 403, user.role)
+        contract_id = self._upload(self.admin).data["id"]
+        url = f"/api/lms/program-contracts/{contract_id}/"
+        for user in (self.coach, self.sales):
+            self.api.force_authenticate(user=user)
+            self.assertEqual(self.api.delete(url).status_code, 403, user.role)
+            self.assertEqual(self.api.patch(url, {"title": "x"}, format="multipart").status_code, 403, user.role)
+        self.assertEqual(ProgramContract.objects.get(id=contract_id).title, "Program 1 Contract")
+
+    def test_coach_can_list_and_download_but_not_manage(self):
+        contract_id = self._upload(self.admin).data["id"]
+        self.api.force_authenticate(user=self.coach)
+        listing = self.api.get("/api/lms/program-contracts/")
+        self.assertEqual(listing.status_code, 200)
+        self.assertFalse(listing.data["canManage"])
+        self.assertTrue(listing.data["canSend"])
+        self.assertEqual(self.api.get(f"/api/lms/program-contracts/{contract_id}/download/").status_code, 200)
 
     def test_non_document_files_are_rejected(self):
-        self.assertEqual(self._upload(self.coach, name="contract.exe", content=b"MZ").status_code, 400)
+        self.assertEqual(self._upload(self.admin, name="contract.exe", content=b"MZ").status_code, 400)
 
     def test_sales_can_list_and_download_but_clients_cannot(self):
-        contract_id = self._upload(self.coach).data["id"]
+        contract_id = self._upload(self.admin).data["id"]
         self.api.force_authenticate(user=self.sales)
         listing = self.api.get("/api/lms/program-contracts/")
         self.assertEqual(listing.status_code, 200)
@@ -93,7 +104,7 @@ class ProgramContractTests(TestCase):
         self.assertEqual(self.api.get(f"/api/lms/program-contracts/{contract_id}/download/").status_code, 403)
 
     def test_sales_sends_contract_to_client_with_attachment_and_status_updates(self):
-        contract_id = self._upload(self.coach).data["id"]
+        contract_id = self._upload(self.admin).data["id"]
         mail.outbox.clear()
         self.api.force_authenticate(user=self.sales)
         response = self.api.post(
@@ -112,14 +123,14 @@ class ProgramContractTests(TestCase):
     def test_signed_status_is_never_downgraded(self):
         self.profile.contract_status = "signed"
         self.profile.save()
-        contract_id = self._upload(self.coach).data["id"]
+        contract_id = self._upload(self.admin).data["id"]
         self.api.force_authenticate(user=self.sales)
         self.api.post(f"/api/lms/program-contracts/{contract_id}/send/", {"clientUserId": self.client_user.id}, format="json")
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.contract_status, "signed")
 
     def test_other_salesperson_and_clients_cannot_send(self):
-        contract_id = self._upload(self.coach).data["id"]
+        contract_id = self._upload(self.admin).data["id"]
         mail.outbox.clear()
         for user in (self.other_sales, self.client_user):
             self.api.force_authenticate(user=user)
@@ -130,7 +141,7 @@ class ProgramContractTests(TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     def test_coach_and_admin_can_send_to_any_client(self):
-        contract_id = self._upload(self.coach).data["id"]
+        contract_id = self._upload(self.admin).data["id"]
         for user in (self.coach, self.admin):
             mail.outbox.clear()
             self.api.force_authenticate(user=user)
@@ -140,7 +151,7 @@ class ProgramContractTests(TestCase):
             self.assertEqual(response.status_code, 200, (user.role, response.data))
             self.assertTrue(any(self.client_user.email in m.to for m in mail.outbox))
 
-    def test_admin_and_coach_can_rename_and_replace_file(self):
+    def test_admin_can_rename_and_replace_file(self):
         contract_id = self._upload(self.admin).data["id"]
         old_name = ProgramContract.objects.get(id=contract_id).file.name
         self.api.force_authenticate(user=self.admin)
@@ -149,7 +160,6 @@ class ProgramContractTests(TestCase):
         self.assertEqual(renamed.data["title"], "Program 1 Contract v2")
 
         new_bytes = PDF_BYTES + b"% v2\n"
-        self.api.force_authenticate(user=self.coach)
         replaced = self.api.patch(
             f"/api/lms/program-contracts/{contract_id}/",
             {"file": SimpleUploadedFile("contract-v2.pdf", new_bytes, content_type="application/pdf")},
@@ -163,7 +173,7 @@ class ProgramContractTests(TestCase):
         self.assertEqual(contract.title, "Program 1 Contract v2")
 
     def test_edit_rules(self):
-        contract_id = self._upload(self.coach).data["id"]
+        contract_id = self._upload(self.admin).data["id"]
         url = f"/api/lms/program-contracts/{contract_id}/"
         self.api.force_authenticate(user=self.sales)
         self.assertEqual(self.api.patch(url, {"title": "x"}, format="multipart").status_code, 403)
