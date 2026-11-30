@@ -1832,6 +1832,9 @@ class ClientProgramsView(APIView):
 class ScheduleAppointmentView(APIView):
     """POST /api/lms/client/scheduleCall/ - Schedule a call appointment"""
 
+    # Public form: never authenticate, so an expired dashboard login cookie in
+    # the same browser cannot block a booking with a 401.
+    authentication_classes = []
     permission_classes = [AllowAny]
     frontend_base_url = "https://theceoinfluencers.com"
 
@@ -1962,6 +1965,21 @@ class ScheduleAppointmentView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            # Staff accounts must not be turned into clients (or have their
+            # password reset) by booking with their own email address.
+            if (
+                User.objects.filter(email__iexact=normalized_email)
+                .exclude(role="client")
+                .exists()
+            ):
+                return Response(
+                    {
+                        "error": "This email address belongs to a team account. "
+                        "Please book the discovery call with the client's own email address."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
             existing_slot = serializer.Meta.model.objects.filter(
                 email__iexact=normalized_email,
                 preferred_date=serializer.validated_data["preferred_date"],
@@ -2066,6 +2084,19 @@ class ScheduleAppointmentView(APIView):
             meeting_duration = timedelta(hours=1)
             assigned_sales = None
 
+            if Meeting.find_conflict(
+                users=[user], start_dt=scheduled_datetime, duration=meeting_duration
+            ) or SchedulingAppointment.find_conflict(
+                users=[user], start_dt=scheduled_datetime, duration=meeting_duration
+            ):
+                return Response(
+                    {
+                        "error": "You already have a meeting at the selected time. "
+                        "Please choose another date or time."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
             if sales_users:
                 import random
 
@@ -2089,7 +2120,8 @@ class ScheduleAppointmentView(APIView):
                 if assigned_sales is None:
                     return Response(
                         {
-                            "error": "No salesperson is available at the selected date and time"
+                            "error": "That time is already fully booked. "
+                            "Please choose another date or time."
                         },
                         status=status.HTTP_400_BAD_REQUEST,
                     )

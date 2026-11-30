@@ -535,8 +535,9 @@ class ScheduleAppointmentEmailTests(TestCase):
             "https://theceoinfluencers.com/forget-password",
         )
 
-        self.assertEqual(len(mail.outbox), 1)
-        email_body = mail.outbox[0].body
+        client_mails = [m for m in mail.outbox if m.to == [response.data["login_credentials"]["email"]]]
+        self.assertEqual(len(client_mails), 1)
+        email_body = [m for m in mail.outbox if m.to == [response.data["login_credentials"]["email"]]][0].body
         self.assertIn("Temporary password:", email_body)
         self.assertIn("https://theceoinfluencers.com/login", email_body)
         self.assertIn(response.data["meeting_url"], email_body)
@@ -566,9 +567,10 @@ class ScheduleAppointmentEmailTests(TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertFalse(response.data["user_created"])
         self.assertTrue(response.data["login_credentials"]["temporary_password_sent"])
-        self.assertEqual(len(mail.outbox), 1)
+        client_mails = [m for m in mail.outbox if m.to == [response.data["login_credentials"]["email"]]]
+        self.assertEqual(len(client_mails), 1)
 
-        email_body = mail.outbox[0].body
+        email_body = [m for m in mail.outbox if m.to == [response.data["login_credentials"]["email"]]][0].body
         self.assertIn("Temporary password:", email_body)
         self.assertIn(response.data["meeting_url"], email_body)
         self.assertIn("https://theceoinfluencers.com/forget-password", email_body)
@@ -608,7 +610,7 @@ class ScheduleAppointmentEmailTests(TestCase):
         self.assertEqual(client_profile.first_name, "James")
         self.assertEqual(client_profile.last_name, "Armstrong")
 
-        email_body = mail.outbox[0].body
+        email_body = [m for m in mail.outbox if m.to == [response.data["login_credentials"]["email"]]][0].body
         self.assertIn("Hi James", email_body)
         self.assertIn("Temporary password:", email_body)
         self.assertIn(response.data["meeting_url"], email_body)

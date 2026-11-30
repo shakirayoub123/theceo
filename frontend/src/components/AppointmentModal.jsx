@@ -208,8 +208,23 @@ export default function AppointmentModal({ isOpen, onClose, initialProgram = '' 
     } catch (error) {
       console.error('Error scheduling appointment:', error)
 
-      // Handle different types of errors
-      if (error.message) {
+      // Field validation errors come back as { field: [messages] }; show them.
+      const FIELD_LABELS = {
+        fullName: 'Full name',
+        email: 'Email',
+        phone: 'Phone number',
+        date: 'Preferred date',
+        time: 'Preferred time',
+        programOfInterest: 'Program of interest',
+        program_of_interest: 'Program of interest',
+      }
+      const fieldErrors = Object.keys(FIELD_LABELS)
+        .filter((key) => error[key])
+        .map((key) => `${FIELD_LABELS[key]}: ${[].concat(error[key]).join(' ')}`)
+
+      if (fieldErrors.length) {
+        setSubmitError(fieldErrors.join(' '))
+      } else if (error.message) {
         if (/^HTTP 400\b/i.test(error.message.trim())) {
           setSubmitError('Please complete all required fields and try again.')
         } else {
@@ -486,7 +501,7 @@ export default function AppointmentModal({ isOpen, onClose, initialProgram = '' 
                   value={formData.date}
                   onChange={(e) => handleInputChange('date', e.target.value)}
                   required
-                  min={new Date().toISOString().split('T')[0]}
+                  min={new Date().toLocaleDateString('en-CA')}
                   className='w-full h-[38px] border-gray-200 focus:border-[#F6B72D] focus:ring-1 focus:ring-[#F6B72D] rounded-lg font-jakarta text-[13px] px-3 pr-10 text-[#111827]'
                 />
               </div>
