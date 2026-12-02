@@ -142,6 +142,27 @@ class TrainerDashboardView(APIView):
                 }
                 for chapter in service.chapters.all().order_by("order")
             ]
+            # Clients enrolled in this program (newest first), so the dashboard's
+            # program card can show who the coach is working with.
+            program_clients = []
+            seen_client_ids = set()
+            for enrollment in (
+                Enrollment.objects.filter(service=service, user__role="client")
+                .select_related("user")
+                .order_by("-enrolled_at")
+            ):
+                client_user = enrollment.user
+                if client_user.id in seen_client_ids:
+                    continue
+                seen_client_ids.add(client_user.id)
+                program_clients.append(
+                    {
+                        "id": str(client_user.id),
+                        "name": f"{client_user.first_name} {client_user.last_name}".strip()
+                        or client_user.username,
+                        "email": client_user.email,
+                    }
+                )
             programs.append(
                 {
                     "id": str(service.id),
@@ -149,6 +170,9 @@ class TrainerDashboardView(APIView):
                     "status": service.status,
                     "enrolledOn": enrolled_on,
                     "chapters": chapters,
+                    "clients": program_clients,
+                    "clientId": program_clients[0]["id"] if program_clients else None,
+                    "clientName": ", ".join(c["name"] for c in program_clients) or None,
                 }
             )
 

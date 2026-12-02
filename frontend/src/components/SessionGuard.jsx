@@ -113,6 +113,14 @@ export default function SessionGuard() {
 
   const [timeLeft, setTimeLeft] = useState(IDLE_TIMEOUT_MS)
   const [inMeeting, setInMeeting] = useState(isInMeetingThisTab())
+  // Live 24-hour clock shown next to the session timer (viewer's local time).
+  const [now, setNow] = useState(() => new Date())
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined
+    const tick = window.setInterval(() => setNow(new Date()), 1000)
+    return () => window.clearInterval(tick)
+  }, [isAuthenticated])
 
   const clearTimers = useCallback(() => {
     if (idleTimerRef.current) clearInterval(idleTimerRef.current)
@@ -309,9 +317,11 @@ export default function SessionGuard() {
   const isWarning = timeLeft <= 60000 // Under 1 minute left
 
   const timePill = (
+    // Session pill stays centred; the clock pill hangs off its right edge.
+    <div className='fixed top-4 md:top-5 left-1/2 -translate-x-1/2 z-[9999]'>
     <div
       aria-label='Session time left'
-      className={`fixed top-4 md:top-5 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-1.5 px-3 py-1 rounded-full border select-none leading-none ${
+      className={`relative flex items-center gap-1.5 px-3 py-1 rounded-full border select-none leading-none ${
         isWarning
           ? 'bg-red-600 text-white border-red-700 animate-pulse shadow-md'
           : 'bg-[#000023] text-white border-[#F6B72D] shadow-md'
@@ -329,6 +339,20 @@ export default function SessionGuard() {
       <span className='font-mono font-bold text-sm md:text-base tracking-wide'>
         {minutes.toString().padStart(2, '0')}:{seconds.toString().padStart(2, '0')}
       </span>
+    </div>
+    <time
+      dateTime={now.toISOString()}
+      aria-label='Current time'
+      className='absolute left-full top-0 bottom-0 ml-2 hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#F6B72D] bg-[#000023] text-white shadow-md select-none leading-none whitespace-nowrap font-mono font-bold text-sm md:text-base tracking-wide'
+    >
+      <Clock className='w-4 h-4 shrink-0 text-[#F6B72D]' strokeWidth={2.5} aria-hidden='true' />
+      {now.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true,
+      })}
+    </time>
     </div>
   )
 

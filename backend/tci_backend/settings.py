@@ -209,6 +209,16 @@ SIGNED_DOWNLOAD_URL_TTL_SECONDS = int(
 )
 FORCE_SIGNED_URL_HTTPS = env_bool("FORCE_SIGNED_URL_HTTPS", default=not DEBUG)
 
+# Coaches who can join every meeting, whoever scheduled it (comma-separated).
+GLOBAL_MEETING_COACH_EMAILS = [
+    email.strip().lower()
+    for email in os.getenv(
+        "GLOBAL_MEETING_COACH_EMAILS",
+        "claire.keogh@theceoinfluencers.com,james.armstrong@theceoinfluencers.com",
+    ).split(",")
+    if email.strip()
+]
+
 # CORS
 CORS_ALLOWED_ORIGINS = [
     "https://theceoinfluencers.com",

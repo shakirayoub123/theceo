@@ -16,6 +16,7 @@ from scheduling.models import (
     MeetingMediaState,
 )
 from comms.models import Notification
+from lms.meeting_access import get_meeting_attendee
 from django.core.mail import send_mail
 from django.conf import settings
 
@@ -37,7 +38,7 @@ class TrainerMeetingDetailView(APIView):
             meeting = get_object_or_404(Meeting, id=meeting_id)
 
             # Check if user is a participant
-            attendee = meeting.attendees.filter(user=user).first()
+            attendee = get_meeting_attendee(meeting, user)
             if not attendee:
                 return Response(
                     {
@@ -221,7 +222,7 @@ class TrainerInitiateMeetingView(APIView):
                 meeting = get_object_or_404(Meeting, id=meeting_id)
 
                 # Check if user is a participant
-                attendee = meeting.attendees.filter(user=user).first()
+                attendee = get_meeting_attendee(meeting, user)
                 if not attendee:
                     return Response(
                         {
@@ -387,7 +388,7 @@ class TrainerJoinMeetingView(APIView):
                 meeting = get_object_or_404(Meeting, id=meeting_id)
 
                 # Check if user is a participant
-                attendee = meeting.attendees.filter(user=user).first()
+                attendee = get_meeting_attendee(meeting, user)
                 if not attendee:
                     return Response(
                         {
@@ -545,7 +546,7 @@ class TrainerLeaveMeetingView(APIView):
                 meeting = get_object_or_404(Meeting, id=meeting_id)
 
                 # Check if user is a participant
-                attendee = meeting.attendees.filter(user=user).first()
+                attendee = get_meeting_attendee(meeting, user)
                 if not attendee:
                     return Response(
                         {
@@ -647,7 +648,7 @@ class TrainerCloseMeetingView(APIView):
                 meeting = get_object_or_404(Meeting, id=meeting_id)
 
                 # Check if user is a participant
-                attendee = meeting.attendees.filter(user=user).first()
+                attendee = get_meeting_attendee(meeting, user)
                 if not attendee:
                     return Response(
                         {
@@ -826,7 +827,7 @@ class TrainerGetRoomUrlView(APIView):
             meeting = get_object_or_404(Meeting, id=meeting_id)
 
             # Check if user is a participant with trainer role
-            attendee = meeting.attendees.filter(user=user).first()
+            attendee = get_meeting_attendee(meeting, user)
             if not attendee:
                 logger.warning(
                     f"User {user.id} is not a participant in meeting {meeting_id}"

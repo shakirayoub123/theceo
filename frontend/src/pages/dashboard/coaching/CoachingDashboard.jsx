@@ -725,8 +725,11 @@ export default function CoachingDashboard() {
         <div className='flex flex-wrap items-start justify-between gap-4'>
           <div className='flex-1 min-w-[220px] self-center space-y-2'>
             <p className='text-sm sm:text-base uppercase tracking-[0.2em] text-[#F6B72D] font-semibold'>
-              <span style={HERO_TAGLINE_OUTLINE}>
-                The CEO Influencers • Building Better Leaders
+              <span style={HERO_TAGLINE_OUTLINE} className='block'>
+                The CEO Influencers.
+              </span>
+              <span style={HERO_TAGLINE_OUTLINE} className='block'>
+                Building Better Leaders.
               </span>
             </p>
             <h1 className='text-3xl sm:text-4xl lg:text-5xl font-extrabold text-gray-900 leading-tight'>
