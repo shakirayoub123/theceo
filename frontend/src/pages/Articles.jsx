@@ -187,8 +187,8 @@ export default function Articles() {
                     />
                   </Link>
                   <div className='flex flex-1 flex-col p-5 sm:p-6'>
-                    <p className='mb-3 min-h-4 truncate text-[11px] font-bold uppercase tracking-[0.14em] text-[#B47A00]' title={article.topic || 'Leadership insights'}>
-                      {article.topic || 'Leadership insights'}
+                    <p className='mb-3 min-h-4 truncate text-[11px] font-bold uppercase tracking-[0.14em] text-[#B47A00]' title={article.topic ? `${article.topic}-Topic` : 'Leadership insights'}>
+                      {article.topic ? `${article.topic}-Topic` : 'Leadership insights'}
                     </p>
                     <h2 className='line-clamp-2 min-h-[3.5rem] text-lg font-bold leading-snug text-[#0B132B] transition-colors group-hover:text-[#A87500]'>
                       <Link to={articleUrl} state={{ from: '/articles' }}>{article.title}</Link>

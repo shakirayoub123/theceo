@@ -1113,7 +1113,9 @@ class ClientTrainerScheduleView(APIView):
 
             # Get date range from query parameters (optional)
             days_ahead = int(request.query_params.get("days", 30))  # Default 30 days
-            start_date = timezone.now().date()
+            # Same time zone the booking endpoint uses to read the chosen slot.
+            now_local = timezone.localtime()
+            start_date = now_local.date()
             end_date = start_date + timedelta(days=days_ahead)
 
             # Collect all assigned trainers
@@ -1183,6 +1185,12 @@ class ClientTrainerScheduleView(APIView):
                         )
                         # Remove busy slots from available slots
                         available_slots -= trainer_busy_slots
+
+                    # Never offer today's times that have already started:
+                    # booking them is refused as "not in the future".
+                    if current_date == start_date:
+                        now_hhmm = now_local.strftime("%H:%M")
+                        available_slots = {s for s in available_slots if s > now_hhmm}
 
                     # Only include dates that have available slots
                     if available_slots:

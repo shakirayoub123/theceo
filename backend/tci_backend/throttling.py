@@ -27,20 +27,30 @@ def _ban_count_ttl():
     return getattr(settings, "IP_BAN_COUNT_TTL", 86400)
 
 
+def _user_or_ip_ident(throttle, request):
+    """Signed-in users are limited per account, everyone else per IP.
+
+    Limiting signed-in users by IP made colleagues on one office network share
+    a single allowance, so a team testing together got throttled.
+    """
+    user = getattr(request, "user", None)
+    if user is not None and getattr(user, "is_authenticated", False):
+        return f"user:{user.pk}"
+    return throttle.get_ident(request)
+
+
 class BurstRateThrottle(SimpleRateThrottle):
     scope = "burst"
 
     def get_cache_key(self, request, view):
-        ident = self.get_ident(request)
-        return f"throttle_{self.scope}_{ident}"
+        return f"throttle_{self.scope}_{_user_or_ip_ident(self, request)}"
 
 
 class SustainedRateThrottle(SimpleRateThrottle):
     scope = "sustained"
 
     def get_cache_key(self, request, view):
-        ident = self.get_ident(request)
-        return f"throttle_{self.scope}_{ident}"
+        return f"throttle_{self.scope}_{_user_or_ip_ident(self, request)}"
 
 
 class IPBanThrottle(SimpleRateThrottle):

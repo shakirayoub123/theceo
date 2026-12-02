@@ -94,6 +94,164 @@ def _question_terms(value):
     }
 
 
+_PROGRAM_SECTION_RE = re.compile(r"^\s*program\s+(\d+)\s*:\s*(.+?)\s*$", re.IGNORECASE)
+_QUESTION_NUMBER_RE = re.compile(r"^\s*\d+\s*[.)]\s*")
+
+_NUMBER_WORDS = {
+    "one": 1, "first": 1, "two": 2, "second": 2, "three": 3, "third": 3,
+    "four": 4, "fourth": 4, "five": 5, "fifth": 5, "six": 6, "sixth": 6,
+    "seven": 7, "seventh": 7, "eight": 8, "eighth": 8, "nine": 9, "ninth": 9,
+    "ten": 10, "tenth": 10,
+}
+
+# Words that appear in many program names, so they can't identify one program.
+_PROGRAM_GENERIC_TERMS = {
+    "program", "programme", "live", "executive", "leadership", "coaching",
+    "business", "coming", "soon",
+}
+
+# Words people use that the FAQ answers phrase differently.
+_PROGRAM_QUESTION_SYNONYMS = {
+    "cost": {"cost", "price", "pricing", "fee", "fees", "investment", "expense"},
+    "price": {"cost", "price", "pricing", "fee", "fees"},
+    "fee": {"cost", "price", "fee", "fees"},
+    "virtual": {"virtual", "online", "zoom", "live", "remote"},
+    "online": {"virtual", "online", "zoom", "remote"},
+    "remote": {"virtual", "online", "zoom", "remote"},
+    "duration": {"duration", "long", "length", "week", "weeks", "day", "days", "month", "months"},
+    "long": {"duration", "long", "length", "week", "weeks", "day", "days", "month", "months"},
+    "length": {"duration", "long", "length", "week", "weeks", "day", "days"},
+    "who": {"who", "for", "designed", "suitable", "attend", "attends"},
+    "certificate": {"certificate", "certification", "certified"},
+    "certification": {"certificate", "certification", "certified"},
+}
+
+# Terms that only say "which program", not "what about it".
+_PROGRAM_REFERENCE_TERMS = {
+    "program", "programs", "programme", "programmes", "number", "details", "detail",
+    "overview", "explain", "describe", "more", "give", "show", "all", "everything",
+} | set(_NUMBER_WORDS)
+
+_PROGRAM_LIST_FILLER_TERMS = {
+    "program", "programs", "programme", "programmes", "offer", "offers", "provide",
+    "available", "list", "all", "your", "many", "different", "kinds", "kind",
+    "types", "type", "has", "website", "site", "options", "run", "names",
+}
+
+
+def _stem(term):
+    if len(term) > 4 and term.endswith("ies"):
+        return term[:-3] + "y"
+    if len(term) > 3 and term.endswith("s") and not term.endswith("ss"):
+        return term[:-1]
+    return term
+
+
+def _stemmed_terms(value):
+    return {_stem(term) for term in _question_terms(value)}
+
+
+def _requested_program_number(text):
+    """Return the program number explicitly named in text ("program 4", "4th program", "program four")."""
+    lowered = (text or "").lower()
+    match = re.search(r"\bprogram(?:me)?s?\s*(?:no\.?|number|#)?\s*(\d+)\b", lowered)
+    if match:
+        return int(match.group(1))
+    match = re.search(r"\b(\d+)(?:st|nd|rd|th)\s+program(?:me)?\b", lowered)
+    if match:
+        return int(match.group(1))
+    words = "|".join(_NUMBER_WORDS)
+    match = (
+        re.search(rf"\bprogram(?:me)?\s+(?:number\s+)?({words})\b", lowered)
+        or re.search(rf"\b({words})\s+program(?:me)?\b", lowered)
+    )
+    if match:
+        return _NUMBER_WORDS[match.group(1)]
+    return None
+
+
+def _program_by_name(text, catalog):
+    """Return the program whose distinctive name words the text mentions, if exactly one matches best."""
+    terms = _stemmed_terms(text)
+    scores = {}
+    for number, name in catalog.items():
+        name_terms = _stemmed_terms(name) - {_stem(term) for term in _PROGRAM_GENERIC_TERMS}
+        hits = len(terms & name_terms)
+        if hits:
+            scores[number] = hits
+    if not scores:
+        return None
+    best = max(scores.values())
+    leaders = [number for number, score in scores.items() if score == best]
+    return leaders[0] if len(leaders) == 1 else None
+
+
+def _program_label(number, name):
+    return f"Program {number}: {name}"
+
+
+def _program_list_answer(catalog, prefix=""):
+    lines = "\n".join(
+        f"- **{_program_label(number, name)}**" for number, name in sorted(catalog.items())
+    )
+    return (
+        f"{prefix}The CEO Influencers offers {len(catalog)} programs:\n\n{lines}\n\n"
+        "Ask me about any of them, for example “Tell me about Program 3” or “What does Program 5 cost?”"
+    )
+
+
+def _program_answer(question, number, candidates):
+    """Answer a question about one specific program using only that program's FAQ entries."""
+    faqs = [
+        candidate for candidate in candidates
+        if candidate.get("program_number") == number and candidate.get("kind") == "Website FAQ"
+    ]
+    name = faqs[0]["program_name"]
+    label = _program_label(number, name)
+
+    name_terms = _stemmed_terms(name)
+    specific = {
+        term for term in _stemmed_terms(question)
+        if term not in {_stem(t) for t in _PROGRAM_REFERENCE_TERMS}
+        and term not in name_terms
+        and not term.isdigit()
+    }
+    expanded = set(specific)
+    for term in specific:
+        expanded |= _PROGRAM_QUESTION_SYNONYMS.get(term, set())
+    expanded = {_stem(term) for term in expanded}
+
+    scored = []
+    if expanded:
+        for index, faq in enumerate(faqs):
+            question_hits = len(expanded & _stemmed_terms(faq["title"]))
+            answer_hits = len(expanded & _stemmed_terms(faq["answer"]))
+            score = 3 * question_hits + answer_hits
+            if score:
+                scored.append((score, -index, faq))
+        scored.sort(key=lambda entry: (entry[0], entry[1]), reverse=True)
+
+    if scored:
+        best = scored[0][2]
+        answer = f"**{label}**\n\n{best['answer']}"
+        if len(scored) > 1 and scored[1][0] == scored[0][0]:
+            answer += f"\n\n{scored[1][2]['answer']}"
+        used = [best]
+    else:
+        overview = [faq for faq in faqs[:3]]
+        body = " ".join(faq["answer"] for faq in overview)
+        answer = f"**{label}**\n\n{body}"
+        if specific:
+            answer = (
+                f"I couldn’t find that exact detail for {label}, but here’s an overview:\n\n"
+                f"{body}"
+            )
+        used = overview
+
+    answer += f"\n\nWould you like to know more about Program {number}, or explore another program?"
+    return answer, used
+
+
 def _content_candidates():
     candidates = [
         {
@@ -199,7 +357,12 @@ def _content_candidates():
                 if not answer:
                     continue
                 questions = item.get("questions") or [item.get("question", "")]
-                questions = [value.strip() for value in questions if isinstance(value, str) and value.strip()]
+                # Drop the "1." / "21." numbering so it isn't mistaken for a program number.
+                questions = [
+                    _QUESTION_NUMBER_RE.sub("", value).strip()
+                    for value in questions if isinstance(value, str) and value.strip()
+                ]
+                program_match = _PROGRAM_SECTION_RE.match(section)
                 keywords = item.get("keywords", [])
                 if isinstance(keywords, str):
                     keywords = [keywords]
@@ -221,15 +384,21 @@ def _content_candidates():
                     if topic == "website" and any(word in normalized_section for word in ("company", "support", "content")):
                         topic = "website"
                 question_title = questions[0] if questions else section
-                candidates.append({
+                candidate = {
                     "title": question_title,
                     "kind": "Website FAQ",
                     "topics": {topic},
                     "text": f"{section}. {question_title}. {answer}",
+                    "answer": answer,
+                    "section": section,
                     "question_variants": questions,
                     "keywords": keywords,
                     "category": item.get("category", ""),
-                })
+                }
+                if program_match:
+                    candidate["program_number"] = int(program_match.group(1))
+                    candidate["program_name"] = program_match.group(2).strip()
+                candidates.append(candidate)
         except (json.JSONDecodeError, OSError):
             logger.exception("Website Q&A could not load qna index")
 
@@ -339,7 +508,12 @@ def _content_candidates():
     deduped = []
     seen = set()
     for candidate in candidates:
-        key = (str(candidate.get("title", "")).strip().lower(), str(candidate.get("kind", "")).strip().lower())
+        # Include the section: every program has its own "What is the cost of this program?".
+        key = (
+            str(candidate.get("title", "")).strip().lower(),
+            str(candidate.get("kind", "")).strip().lower(),
+            str(candidate.get("section", "")).strip().lower(),
+        )
         if key in seen:
             continue
         seen.add(key)
@@ -455,8 +629,49 @@ class WebsiteQuestionView(APIView):
         terms = _question_terms(retrieval_question)
         expanded_terms = _expanded_terms(retrieval_question)
         intent = _question_intent(retrieval_question)
+        candidates = _content_candidates()
+
+        # Questions about a specific program must be answered from that program only.
+        catalog = {
+            candidate["program_number"]: candidate["program_name"]
+            for candidate in candidates if candidate.get("program_number")
+        }
+        program_number = _requested_program_number(question)
+        history_program = None
+        if previous_user_messages and is_follow_up:
+            for previous in reversed(previous_user_messages):
+                history_program = _requested_program_number(previous) or _program_by_name(previous, catalog)
+                if history_program is not None:
+                    break
+        # "Is that virtual?" refers back to the program already being discussed.
+        refers_back = bool(re.search(r"\b(it|that|this|they|them|those|these)\b", question.lower()))
+        if program_number is None and refers_back:
+            program_number = history_program
+        if program_number is None and catalog and intent in {"program", "service", "website"}:
+            program_number = _program_by_name(question, catalog)
+        if program_number is None:
+            program_number = history_program
+
+        if catalog and program_number is not None:
+            if program_number not in catalog:
+                answer = _program_list_answer(
+                    catalog, prefix=f"There is no Program {program_number} on the website. "
+                )
+                return Response({"answer": answer, "sources": [], "image_requested": False})
+            answer, _ = _program_answer(question, program_number, candidates)
+            sources = [{
+                "title": _program_label(program_number, catalog[program_number]),
+                "type": "Program",
+                "url": f"{getattr(settings, 'PUBLIC_SITE_URL', 'https://theceoinfluencers.com').rstrip('/')}/#services-section",
+            }]
+            return Response({"answer": answer, "sources": sources, "image_requested": False})
+
+        if catalog and intent == "program" and not (_question_terms(question) - _PROGRAM_LIST_FILLER_TERMS):
+            answer = _program_list_answer(catalog, prefix="Sure! ")
+            return Response({"answer": answer, "sources": [], "image_requested": False})
+
         ranked = []
-        for candidate in _content_candidates():
+        for candidate in candidates:
             if intent != "website" and intent not in candidate.get("topics", set()):
                 continue
             title_terms = _expanded_terms(candidate["title"])

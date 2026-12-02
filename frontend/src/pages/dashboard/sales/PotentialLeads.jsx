@@ -121,7 +121,9 @@ export default function PotentialLeads() {
       const response = await authService.createSalesClient(newClientData)
       toast.success(
         response?.credentials_sent
-          ? 'Client created and welcome email sent.'
+          ? response?.new_password_issued === false
+            ? 'Client already has an account — login details email sent (their existing password still works).'
+            : 'Client created and welcome email sent.'
           : 'Client created successfully!',
       )
       setIsAddModalOpen(false)

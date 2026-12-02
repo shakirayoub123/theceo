@@ -2634,7 +2634,7 @@ class ScheduleAppointmentSerializer(serializers.ModelSerializer):
         """Ensure appointment date is not in the past"""
         from django.utils import timezone
 
-        # localdate() uses the booker's zone (X-Timezone), not UTC.
+        # Booking dates and times are in the server time zone (UTC).
         if value < timezone.localdate():
             raise serializers.ValidationError("Appointment date cannot be in the past.")
         return value

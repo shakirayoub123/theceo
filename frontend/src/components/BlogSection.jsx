@@ -47,7 +47,8 @@ export default function BlogSection({ blogs = [], loading = false }) {
 
     return {
       ...post,
-      category: formatCategoryBadge(post.category, post.slug || post.category),
+      // The badge follows the blog's topic (post.category), never its slug.
+      category: formatCategoryBadge(post.category, post.category),
       title,
       subtitle,
       publishedAt,
@@ -175,7 +176,7 @@ export default function BlogSection({ blogs = [], loading = false }) {
                     onError={(e) => { e.target.src = '/images/blog1.svg' }}
                   />
                   <span className={`absolute left-4 top-4 inline-block rounded-sm px-3 py-1.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.1em] text-white shadow ${featuredPost.categoryColor}`}>
-                    {featuredPost.category}
+                    {featuredPost.category}-Topic
                   </span>
                 </div>
 
@@ -230,7 +231,7 @@ export default function BlogSection({ blogs = [], loading = false }) {
                 {/* Content */}
                 <div className='flex flex-col flex-1 min-w-0 justify-center'>
                   <span className={`inline-block self-start px-2 py-[3px] text-white text-[7px] sm:text-[7.5px] font-bold uppercase tracking-[0.1em] rounded-sm mb-1.5 ${post.categoryColor}`}>
-                    {post.category}
+                    {post.category}-Topic
                   </span>
 
                   <h4 className='text-[12px] sm:text-[13px] lg:text-[14px] font-bold text-[#111827] leading-snug mb-1 line-clamp-2 group-hover:text-[#CFA329] transition-colors'>

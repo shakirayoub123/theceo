@@ -13,7 +13,7 @@ from scheduling.models import Meeting, MeetingAttendee, MeetingType
 
 User = get_user_model()
 URL = "/api/lms/client/scheduleCall/"
-NY = ZoneInfo("America/New_York")
+UTC = ZoneInfo("UTC")
 
 
 @override_settings(
@@ -33,9 +33,9 @@ class DiscoveryCallBookingTests(TestCase):
             )
             for i in range(2)
         ]
-        self.day = (timezone.now().astimezone(NY) + timedelta(days=1)).date()
+        self.day = (timezone.now() + timedelta(days=1)).date()
 
-    def _book(self, hhmm="10:00", email="prospect@example.com", day=None, tz="America/New_York"):
+    def _book(self, hhmm="10:00", email="prospect@example.com", day=None):
         return self.api.post(
             URL,
             {
@@ -44,11 +44,10 @@ class DiscoveryCallBookingTests(TestCase):
                 "date": (day or self.day).isoformat(), "time": hhmm,
             },
             format="json",
-            HTTP_X_TIMEZONE=tz,
         )
 
     def _back_to_back(self, user, hours=6):
-        start = datetime.combine(self.day, time(9), NY)
+        start = datetime.combine(self.day, time(9), UTC)
         for h in range(hours):
             meeting = Meeting.objects.create(
                 title="Busy", meeting_type=self.meeting_type, scheduled_by=user,
@@ -57,11 +56,11 @@ class DiscoveryCallBookingTests(TestCase):
             )
             MeetingAttendee.objects.create(meeting=meeting, user=user, role="sales")
 
-    def test_books_in_the_bookers_time_zone(self, _):
+    def test_books_at_the_entered_time_in_utc(self, _):
         response = self._book("10:00")
         self.assertEqual(response.status_code, 201, response.data)
         meeting = Meeting.objects.get(id=response.data["meeting_id"])
-        self.assertEqual(meeting.scheduled_at.astimezone(NY).hour, 10)
+        self.assertEqual(meeting.scheduled_at.astimezone(UTC).hour, 10)
 
     def test_books_with_free_rep_while_another_is_back_to_back(self, _):
         self._back_to_back(self.sales[0])
@@ -96,11 +95,23 @@ class DiscoveryCallBookingTests(TestCase):
         self.assertEqual(admin.role, "admin")
         self.assertEqual(admin.password, old_password)
 
-    def test_local_today_is_accepted_even_when_utc_date_is_ahead(self, _):
-        # 01:00 UTC on Jan 2 is 15:00 on Jan 1 in Honolulu: "today" there is Jan 1.
-        fixed_now = datetime(2030, 1, 2, 1, 0, tzinfo=ZoneInfo("UTC"))
+    def test_date_before_today_utc_is_refused(self, _):
+        fixed_now = datetime(2030, 1, 2, 1, 0, tzinfo=UTC)
         with patch("django.utils.timezone.now", return_value=fixed_now):
-            response = self._book(
-                "17:00", day=datetime(2030, 1, 1).date(), tz="Pacific/Honolulu"
-            )
+            response = self._book("17:00", day=datetime(2030, 1, 1).date())
+        self.assertEqual(response.status_code, 400)
+
+    def test_time_zone_header_is_ignored(self, _):
+        response = self.api.post(
+            URL,
+            {
+                "fullName": "Pat Prospect", "email": "tz@example.com", "phone": "+15550100",
+                "programOfInterest": "Program 1: Live Executive Leadership & Org Development",
+                "date": self.day.isoformat(), "time": "10:00",
+            },
+            format="json",
+            HTTP_X_TIMEZONE="America/New_York",
+        )
         self.assertEqual(response.status_code, 201, response.data)
+        meeting = Meeting.objects.get(id=response.data["meeting_id"])
+        self.assertEqual(meeting.scheduled_at.astimezone(UTC).hour, 10)

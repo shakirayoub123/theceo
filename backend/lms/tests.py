@@ -545,7 +545,7 @@ class ScheduleAppointmentEmailTests(TestCase):
         mock_send_ops_email.assert_called_once()
 
     @patch("lms.views.send_ops_email", return_value=True)
-    def test_existing_user_discovery_call_email_reissues_credentials(
+    def test_existing_logged_in_user_discovery_call_keeps_password(
         self, mock_send_ops_email
     ):
         existing_user = User.objects.create_user(
@@ -566,14 +566,17 @@ class ScheduleAppointmentEmailTests(TestCase):
 
         self.assertEqual(response.status_code, 201)
         self.assertFalse(response.data["user_created"])
-        self.assertTrue(response.data["login_credentials"]["temporary_password_sent"])
-        client_mails = [m for m in mail.outbox if m.to == [response.data["login_credentials"]["email"]]]
+        # Already logged in: the password they use must keep working.
+        self.assertIsNone(response.data["login_credentials"])
+        existing_user.refresh_from_db()
+        self.assertTrue(existing_user.check_password("StrongPass123!"))
+        client_mails = [m for m in mail.outbox if m.to == [existing_user.email]]
         self.assertEqual(len(client_mails), 1)
 
-        email_body = [m for m in mail.outbox if m.to == [response.data["login_credentials"]["email"]]][0].body
-        self.assertIn("Temporary password:", email_body)
+        email_body = client_mails[0].body
+        self.assertNotIn("Temporary password:", email_body)
+        self.assertIn("your existing password", email_body)
         self.assertIn(response.data["meeting_url"], email_body)
-        self.assertIn("https://theceoinfluencers.com/forget-password", email_body)
         mock_send_ops_email.assert_called_once()
 
     @patch("lms.views.send_ops_email", return_value=True)

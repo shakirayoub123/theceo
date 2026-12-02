@@ -92,7 +92,7 @@ export default function BlogHeader({
             else if (t.includes('hot')) badgeClass = 'bg-[#F59E0B]/15 text-[#B45309]'
             return (
               <span className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${badgeClass}`}>
-                {topic.replace(/-/g, ' ')}
+                {topic.replace(/-/g, ' ')} Topic
               </span>
             )
           })()}

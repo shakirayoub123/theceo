@@ -3935,9 +3935,11 @@ class SalesCreateClientView(APIView):
                 or getattr(user, "status", None) == "paid"
             )
             should_send_credentials = user_created or not is_paid_client
-            if should_send_credentials:
-                if generated_password is None:
-                    generated_password = user.generate_strong_password()
+            # A client who has already logged in keeps their password; the
+            # email then tells them to use their existing one. Replacing it here
+            # locked clients out with the password they were already using.
+            if should_send_credentials and generated_password is None and user.last_login is None:
+                generated_password = user.generate_strong_password()
 
         if should_send_credentials:
             self._send_client_onboarding_email(
@@ -3966,6 +3968,7 @@ class SalesCreateClientView(APIView):
                 "user_created": user_created,
                 "client_created": client_created,
                 "credentials_sent": credentials_sent,
+                "new_password_issued": bool(credentials_sent and generated_password),
             },
             status=status.HTTP_201_CREATED,
         )

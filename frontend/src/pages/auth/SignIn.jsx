@@ -124,11 +124,14 @@ const SignIn = () => {
             htmlFor='email'
             className='block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2'
           >
-            Email Address
+            Email or Username
           </label>
           <Input
             id='email'
-            type='email'
+            type='text'
+            autoComplete='username'
+            autoCapitalize='none'
+            spellCheck={false}
             value={formData.email}
             onChange={(e) => handleInputChange('email', e.target.value)}
             placeholder='executive@theceoinfluencers.com'

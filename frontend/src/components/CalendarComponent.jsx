@@ -127,6 +127,8 @@ export function CalendarComponent({
   const [currentDate, setCurrentDate] = useState(new Date())
   const [selectedMeeting, setSelectedMeeting] = useState(null)
   const [selectedDay, setSelectedDay] = useState(null)
+  // Day whose "+N more" was clicked: that cell lists all of its meetings.
+  const [expandedDay, setExpandedDay] = useState(null)
   const [popoverPosition, setPopoverPosition] = useState({ x: 0, y: 0, transform: '' })
 
   // Hover state for meeting appointments
@@ -211,6 +213,7 @@ export function CalendarComponent({
     setSelectedMeeting(null)
     setHoveredMeeting(null)
     setSelectedDay(null)
+    setExpandedDay(null)
   }
 
   const handleMonthNavigation = (direction, event) => {
@@ -288,6 +291,23 @@ export function CalendarComponent({
     onDateClick?.(dateKey, dayMeetings)
   }
 
+  // Minutes since midnight, so a day's meetings list earliest first.
+  const getMeetingSortValue = (meeting) => {
+    const iso = meeting.scheduled_at || meeting.scheduledAt
+    if (iso) {
+      const d = new Date(iso)
+      if (!Number.isNaN(d.getTime())) return d.getHours() * 60 + d.getMinutes()
+    }
+    const match = String(meeting.time || meeting.time_display || '').match(
+      /(\d{1,2}):(\d{2})\s*([AaPp][Mm])?/,
+    )
+    if (!match) return Number.MAX_SAFE_INTEGER
+    let hours = Number(match[1]) % 12
+    if (match[3] && match[3].toUpperCase() === 'PM') hours += 12
+    if (!match[3]) hours = Number(match[1])
+    return hours * 60 + Number(match[2])
+  }
+
   const renderCalendarDays = () => {
     const daysInMonth = getDaysInMonth(currentDate)
     const firstDay = getFirstDayOfMonth(currentDate)
@@ -327,6 +347,11 @@ export function CalendarComponent({
           (m) => getMeetingRoleDetails(m).role === activeRoleFilter,
         )
       }
+      dayMeetings = [...dayMeetings].sort(
+        (a, b) => getMeetingSortValue(a) - getMeetingSortValue(b),
+      )
+      const isExpanded = expandedDay === day
+      const visibleMeetings = isExpanded ? dayMeetings : dayMeetings.slice(0, 3)
 
       const isToday =
         new Date().toDateString() ===
@@ -366,7 +391,7 @@ export function CalendarComponent({
 
           {/* Meeting Appointment Chips */}
           <div className='flex flex-col gap-1 w-full overflow-hidden'>
-            {dayMeetings.slice(0, 3).map((meeting, index) => {
+            {visibleMeetings.map((meeting, index) => {
               const roleInfo = getMeetingRoleDetails(meeting)
               const meetingType =
                 meeting.meetingType ||
@@ -404,17 +429,20 @@ export function CalendarComponent({
               )
             })}
 
-            {/* Overflow indicator if > 3 meetings */}
+            {/* Overflow toggle if > 3 meetings: expands this day in place */}
             {dayMeetings.length > 3 && (
-              <div
+              <button
+                type='button'
                 className='text-[10px] text-center font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 py-0.5 rounded transition-colors'
+                aria-expanded={isExpanded}
                 onClick={(e) => {
                   e.stopPropagation()
-                  handleDateClick(day)
+                  setExpandedDay(isExpanded ? null : day)
+                  if (!isExpanded) handleDateClick(day)
                 }}
               >
-                +{dayMeetings.length - 3} more
-              </div>
+                {isExpanded ? 'Show less' : `+${dayMeetings.length - 3} more`}
+              </button>
             )}
           </div>
         </div>,

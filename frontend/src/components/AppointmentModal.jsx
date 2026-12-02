@@ -501,7 +501,7 @@ export default function AppointmentModal({ isOpen, onClose, initialProgram = '' 
                   value={formData.date}
                   onChange={(e) => handleInputChange('date', e.target.value)}
                   required
-                  min={new Date().toLocaleDateString('en-CA')}
+                  min={new Date().toISOString().split('T')[0]}
                   className='w-full h-[38px] border-gray-200 focus:border-[#F6B72D] focus:ring-1 focus:ring-[#F6B72D] rounded-lg font-jakarta text-[13px] px-3 pr-10 text-[#111827]'
                 />
               </div>

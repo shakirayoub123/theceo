@@ -149,7 +149,7 @@ class SalesCreateClientViewTests(TestCase):
         mock_send_ops_email.assert_not_called()
 
     @patch("people.views.send_ops_email", return_value=True)
-    def test_existing_unpaid_client_with_login_gets_credentials_reissued(
+    def test_existing_unpaid_client_with_login_keeps_password(
         self, mock_send_ops_email
     ):
         existing_user = User.objects.create_user(
@@ -185,11 +185,15 @@ class SalesCreateClientViewTests(TestCase):
         self.assertFalse(response.data["client_created"])
         self.assertTrue(response.data["credentials_sent"])
 
+        self.assertFalse(response.data["new_password_issued"])
+
+        # A client who already logged in keeps the password they use.
         existing_user.refresh_from_db()
-        self.assertFalse(existing_user.check_password("OldPassword123!"))
+        self.assertTrue(existing_user.check_password("OldPassword123!"))
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["logged-in-client@example.com"])
-        self.assertIn("Temporary password:", mail.outbox[0].body)
+        self.assertNotIn("Temporary password:", mail.outbox[0].body)
+        self.assertIn("please use your existing password", mail.outbox[0].body)
         self.assertIn(
             "https://theceoinfluencers.com/forget-password", mail.outbox[0].body
         )

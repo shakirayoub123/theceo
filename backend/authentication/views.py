@@ -78,18 +78,37 @@ class LoginView(APIView):
         LoginEmailThrottle,
     ]
 
+    @staticmethod
+    def _find_user(identifier):
+        """Resolve a login identifier: email first, then username."""
+        user = User.objects.filter(email__iexact=identifier).first()
+        if user:
+            return user
+        return (
+            User.objects.filter(username=identifier).first()
+            or User.objects.filter(username__iexact=identifier).first()
+        )
+
     def post(self, request):
-        email = str(request.data.get("email", "")).strip().lower()
+        # The "email" field accepts either an email address or a username.
+        identifier = str(
+            request.data.get("email") or request.data.get("username") or ""
+        ).strip()
         password = request.data.get("password", "")
         captcha_token = request.data.get("captchaToken") or request.data.get(
             "captcha_token"
         )
 
-        if not email or not password:
+        if not identifier or not password:
             return Response(
-                {"error": "Email and password are required"},
+                {"error": "Email or username and password are required"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        user = self._find_user(identifier)
+        # Track failed attempts per account, so switching between email and
+        # username cannot be used to get around the lockout.
+        email = (user.email if user and user.email else identifier).lower()
 
         lockout_remaining = get_login_lockout_remaining(email)
         if lockout_remaining > 0:
@@ -129,7 +148,6 @@ class LoginView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        user = User.objects.filter(email__iexact=email).first()
         if not user or not user.check_password(password):
             failure_state = register_login_failure(email)
             self._apply_backoff(failure_state["backoff_delay_seconds"])

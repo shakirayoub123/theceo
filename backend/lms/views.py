@@ -2072,7 +2072,11 @@ class ScheduleAppointmentView(APIView):
                 getattr(client, "program_status", None) == "paid"
                 or getattr(user, "status", None) == "paid"
             )
-            if not user_created and not is_paid_client:
+            # Only issue a fresh temporary password to an account that has
+            # never been used. Once the client has logged in, re-booking a call
+            # with the same email must not silently replace their password (it
+            # locked clients out with the password they were already using).
+            if not user_created and not is_paid_client and user.last_login is None:
                 generated_password = user.generate_strong_password()
 
             # Get salesperson candidates

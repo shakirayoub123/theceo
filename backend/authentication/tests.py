@@ -80,6 +80,70 @@ class LoginViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["user_id"], user.id)
 
+    def test_client_can_login_with_username(self):
+        user = User.objects.create_user(
+            username="claire.keegan",
+            email="claire@example.com",
+            password="StrongPass123!",
+            role="client",
+            is_active=True,
+        )
+
+        response = self._login("claire.keegan", "StrongPass123!")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["user_id"], user.id)
+
+        response = self._login("  Claire.Keegan ", "StrongPass123!")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["user_id"], user.id)
+
+    def test_username_login_rejects_wrong_password(self):
+        User.objects.create_user(
+            username="wrongpass-user",
+            email="wrongpass@example.com",
+            password="StrongPass123!",
+            role="client",
+            is_active=True,
+        )
+
+        response = self._login("wrongpass-user", "NotThePassword1!")
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_email_match_takes_priority_over_username(self):
+        by_email = User.objects.create_user(
+            username="email-owner",
+            email="shared@example.com",
+            password="EmailPass123!",
+            role="client",
+            is_active=True,
+        )
+        User.objects.create_user(
+            username="shared@example.com",
+            email="other@example.com",
+            password="UserPass123!",
+            role="client",
+            is_active=True,
+        )
+
+        response = self._login("shared@example.com", "EmailPass123!")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["user_id"], by_email.id)
+
+    def test_suspended_user_cannot_login_with_username(self):
+        User.objects.create_user(
+            username="suspended-by-name",
+            email="suspended-name@example.com",
+            password="StrongPass123!",
+            role="client",
+            is_suspended=True,
+            is_active=True,
+        )
+
+        response = self._login("suspended-by-name", "StrongPass123!")
+
+        self.assertEqual(response.status_code, 403)
+
 
 @override_settings(CACHES=TEST_CACHES)
 class ForgotPasswordViewTests(TestCase):

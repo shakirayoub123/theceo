@@ -46,9 +46,34 @@ class IPBanMiddleware:
         # unless a throttle has either a .scope or .rate configured.
         self.num_requests, self.duration = IPBanThrottle().parse_rate(rate)
 
+    @staticmethod
+    def _has_valid_login(request):
+        """True when the request carries a valid, unexpired access token.
+
+        Signed-in users are rate limited per account by the DRF throttles, so
+        they are not counted (or banned) per IP here. Otherwise everyone behind
+        one office IP shares this limit, and a team clicking through dashboards
+        together gets the whole office banned for up to an hour.
+        """
+        raw = None
+        header = request.META.get("HTTP_AUTHORIZATION", "")
+        if header.startswith("Bearer "):
+            raw = header[7:].strip()
+        if not raw:
+            raw = request.COOKIES.get(getattr(settings, "JWT_ACCESS_COOKIE", "access_token"))
+        if not raw:
+            return False
+        try:
+            from rest_framework_simplejwt.tokens import AccessToken
+
+            AccessToken(raw)  # verifies signature and expiry
+            return True
+        except Exception:
+            return False
+
     def __call__(self, request):
         ident = IPBanThrottle().get_ident(request)
-        if ident:
+        if ident and not self._has_valid_login(request):
             ban_key = f"{self.ban_prefix}:{ident}"
             ban_until = cache.get(ban_key)
             if ban_until:
@@ -79,36 +104,3 @@ class IPBanMiddleware:
                 cache.set(history_key, history, timeout=self.duration)
 
         return self.get_response(request)
-
-
-class UserTimezoneMiddleware:
-    """Use the viewer's own time zone for this request.
-
-    The frontend sends its IANA zone (e.g. "Europe/Madrid") in the
-    X-Timezone header. Meeting times typed into booking forms are then saved in
-    that zone, and times returned by the API are converted to it, so everyone
-    sees meetings in their own local time. Unknown/missing zones fall back to
-    the default (UTC).
-    """
-
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-
-        from django.utils import timezone
-
-        name = (request.META.get("HTTP_X_TIMEZONE") or "").strip()
-        activated = False
-        if name and len(name) <= 64:
-            try:
-                timezone.activate(ZoneInfo(name))
-                activated = True
-            except (ZoneInfoNotFoundError, ValueError):
-                activated = False
-        try:
-            return self.get_response(request)
-        finally:
-            if activated:
-                timezone.deactivate()

@@ -183,7 +183,9 @@ class StaffClientReferralsView(APIView):
 
         with transaction.atomic():
             existing = (
-                ClientReferral.objects.select_for_update()
+                # Lock only the referral rows: PostgreSQL rejects FOR UPDATE on
+                # the nullable side of the outer join to client_user.
+                ClientReferral.objects.select_for_update(of=("self",))
                 .select_related("partner")
                 .filter(Q(client_email__iexact=client_email) | Q(client_user__email__iexact=client_email))
                 .first()

@@ -108,7 +108,69 @@ class WebsiteQuestionViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("program 1", response.data["answer"].lower())
-        self.assertIn("virtual", response.data["answer"].lower())
+        self.assertIn("zoom", response.data["answer"].lower())
+        self.assertNotIn("program 2", response.data["answer"].lower())
+
+    def _ask(self, question, conversation=None):
+        payload = {"question": question}
+        if conversation:
+            payload["conversation"] = conversation
+        response = self.client.post("/api/chat/website-question/", payload, format="json")
+        self.assertEqual(response.status_code, 200)
+        return response.data["answer"]
+
+    def test_each_program_number_answers_from_that_program_only(self):
+        expected = {
+            1: "Live 2:1 Executive Leadership Coaching",
+            2: "Virtual 2:1 Executive Leadership Coaching",
+            3: "Business Intensive Seminars",
+            4: "Business Mastermind Group",
+            5: "Live Zoom Business Mastermind Classes",
+            6: "Live Train-The-Trainer Program",
+            7: "Keynote Guest Speakers",
+            8: "Business to Business Consulting",
+            9: "Live Executive Career Coaching",
+        }
+        for number, name in expected.items():
+            with self.subTest(program=number):
+                answer = self._ask(f"Tell me about program {number}")
+                self.assertIn(f"Program {number}: {name}", answer)
+                for other in expected:
+                    if other != number:
+                        self.assertNotIn(f"Program {other}:", answer)
+
+    def test_specific_question_about_a_program_uses_that_program(self):
+        answer = self._ask("How long is program 6?")
+        self.assertIn("Program 6:", answer)
+        self.assertIn("five-day", answer)
+
+        answer = self._ask("What is program 4?")
+        self.assertIn("Program 4:", answer)
+        self.assertIn("Madrid", answer)
+        self.assertNotIn("Program 3", answer)
+
+    def test_program_number_words_and_ordinals(self):
+        self.assertIn("Program 5:", self._ask("tell me about program five"))
+        self.assertIn("Program 2:", self._ask("what is the second program?"))
+        self.assertIn("Program 3:", self._ask("details of the 3rd program"))
+
+    def test_program_named_without_number(self):
+        self.assertIn("Program 6:", self._ask("tell me about train the trainer"))
+        self.assertIn("Program 4:", self._ask("what is the madrid event?"))
+
+    def test_follow_up_keeps_the_program_from_history(self):
+        answer = self._ask(
+            "How much does it cost?",
+            conversation=[{"role": "user", "content": "Tell me about program 3"}],
+        )
+        self.assertIn("Program 3:", answer)
+        self.assertIn("fee", answer.lower())
+
+    def test_list_of_programs_and_unknown_program(self):
+        answer = self._ask("What programs do you offer?")
+        for number in range(1, 10):
+            self.assertIn(f"Program {number}:", answer)
+        self.assertIn("no Program 12", self._ask("tell me about program 12"))
 
     def test_response_uses_conversational_tone(self):
         response = self.client.post(
