@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { MeetingAccessValidation } from '@/components/MeetingAccessValidation'
 import MeetingRecordings from '@/components/MeetingRecordings'
+import MeetingResources from '@/components/MeetingResources'
 
 const CoachingMeeting = () => {
   const { meetingId } = useParams()
@@ -33,6 +34,29 @@ const CoachingMeetingContent = ({ meetingId }) => {
   const [roomUrl, setRoomUrl] = useState(null)
   const [token, setToken] = useState(null)
   const [roomUrlError, setRoomUrlError] = useState(null)
+  // Same learning resources the client sees during the call.
+  const [programResources, setProgramResources] = useState(null)
+  const programId = meetingDetails?.programId
+
+  useEffect(() => {
+    if (!programId) {
+      setProgramResources(null)
+      return undefined
+    }
+    let cancelled = false
+    trainerAPIService
+      .getProgramResources(programId)
+      .then((data) => {
+        if (!cancelled) setProgramResources(data)
+      })
+      .catch((err) => {
+        console.error('[CoachingMeetingContent] Failed to load resources:', err)
+        if (!cancelled) setProgramResources(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [programId])
 
   // Load meeting details on mount (like ClientMeeting does)
 
@@ -198,20 +222,19 @@ const CoachingMeetingContent = ({ meetingId }) => {
 
 
   return (
-    <div>
-      <h2 className='text-xl font-semibold uppercase text-gray-900 mb-8 tracking-wide'>
-        Meeting:{' '}
-        <span className='opacity-50 ml-3'>
+    <div className='min-w-0'>
+      <h2 className='text-lg sm:text-xl font-semibold uppercase text-gray-900 mb-4 sm:mb-6 tracking-wide flex flex-wrap items-baseline gap-x-3 gap-y-1'>
+        <span>Meeting:</span>
+        <span className='opacity-50 break-words min-w-0'>
           {meetingDetails?.title || 'PROGRAM 1 Live learning module'}: session{' '}
           {meetingId}
         </span>
       </h2>
-      <div className='mb-2 text-xs text-gray-500'>Role: trainer</div>
-      <div className='grid grid-cols-12 gap-6 max-w-7xl mx-auto'>
-        <div className='col-span-12 flex flex-col'>
+      <div className='grid grid-cols-12 gap-4 sm:gap-6 max-w-7xl mx-auto'>
+        <div className='col-span-12 flex flex-col min-w-0'>
           <MeetingClientInfo meetingId={meetingId} />
         </div>
-        <div className='col-span-12 lg:col-span-12 flex flex-col'>
+        <div className='col-span-12 flex flex-col min-w-0'>
           <MeetingTimeNotice meetingDetails={meetingDetails} />
           <DailyMeetingRoom
             meetingId={meetingId}
@@ -219,10 +242,19 @@ const CoachingMeetingContent = ({ meetingId }) => {
             token={token}
           />
         </div>
-        <div className='col-span-12 lg:col-span-8 lg:row-span-2'>
+        {/* Notes and resources sit side by side on wide screens, stacked below. */}
+        <div className='col-span-12 lg:col-span-7 xl:col-span-8 min-w-0'>
           <PrivateNotes title={'Meeting Notes'} />
         </div>
-        <div className='col-span-12 lg:col-span-4'>
+        <div className='col-span-12 lg:col-span-5 xl:col-span-4 flex flex-col gap-4 sm:gap-6 min-w-0'>
+          {programResources && (
+            <MeetingResources
+              programId={programId}
+              programTitle={meetingDetails?.programTitle}
+              serviceDetails={programResources}
+              showModules={false}
+            />
+          )}
           <MeetingRecordings meetingId={meetingId} />
         </div>
         {/* <div className='col-span-12 lg:col-span-4 flex flex-col'>

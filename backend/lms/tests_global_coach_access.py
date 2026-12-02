@@ -83,3 +83,48 @@ class GlobalCoachMeetingAccessTests(TestCase):
         self.assertFalse(
             MeetingAttendee.objects.filter(meeting=self.meeting, user=self.other_coach).exists()
         )
+
+
+@override_settings(
+    CACHES=TEST_CACHES,
+    GLOBAL_MEETING_COACH_EMAILS=["global.coach@example.com"],
+)
+class TrainerProgramResourcesTests(TestCase):
+    """Coaches see a program's learning resources on their meeting page."""
+
+    def setUp(self):
+        from lms.models import Service
+
+        self.api = APIClient()
+        self.program_coach = User.objects.create_user(
+            username="pr-coach", email="pr-coach@example.com", password="x",
+            role="trainer", is_active=True, is_approved=True,
+        )
+        self.global_coach = User.objects.create_user(
+            username="pr-global", email="global.coach@example.com", password="x",
+            role="trainer", is_active=True, is_approved=True,
+        )
+        self.other_coach = User.objects.create_user(
+            username="pr-other", email="pr-other@example.com", password="x",
+            role="trainer", is_active=True, is_approved=True,
+        )
+        self.program = Service.objects.create(
+            title="Program With Resources", description="d", price="100.00",
+            trainer=self.program_coach,
+        )
+        self.url = f"/api/lms/trainer/programs/{self.program.id}/resources/"
+
+    def test_program_coach_gets_resources(self):
+        self.api.force_authenticate(user=self.program_coach)
+        response = self.api.get(self.url)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertIn("chapters", response.data)
+        self.assertIn("files", response.data)
+
+    def test_global_coach_gets_resources(self):
+        self.api.force_authenticate(user=self.global_coach)
+        self.assertEqual(self.api.get(self.url).status_code, 200)
+
+    def test_unrelated_coach_is_blocked(self):
+        self.api.force_authenticate(user=self.other_coach)
+        self.assertEqual(self.api.get(self.url).status_code, 403)

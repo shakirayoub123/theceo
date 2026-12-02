@@ -51,6 +51,33 @@ class ClientNotesTests(TestCase):
     def test_unrelated_coach_is_denied(self):
         self.assertEqual(self._as(self.other_coach).get(self.url).status_code, 403)
 
+    def test_coach_edits_own_note_and_list_shows_latest_version_only(self):
+        created = self._as(self.coach).post(self.url, {"content": "First draft"}, format="json").json()
+        self.assertEqual(created["authorId"], str(self.coach.id))
+
+        r = self._as(self.coach).put(
+            f"{self.url}{created['noteId']}/", {"content": "Edited note"}, format="json"
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["content"], "Edited note")
+        self.assertEqual(r.json()["version"], 2)
+
+        notes = self._as(self.coach).get(self.url).json()
+        self.assertEqual([n["content"] for n in notes], ["Edited note"])
+
+    def test_coach_cannot_edit_a_note_someone_else_wrote(self):
+        client_note = self._as(self.client_user).post(
+            self.url, {"content": "My reflections"}, format="json"
+        ).json()
+
+        r = self._as(self.coach).put(
+            f"{self.url}{client_note['noteId']}/", {"content": "Changed"}, format="json"
+        )
+
+        self.assertEqual(r.status_code, 403)
+        notes = self._as(self.client_user).get(self.url).json()
+        self.assertEqual([n["content"] for n in notes], ["My reflections"])
+
 
 from unittest.mock import patch
 

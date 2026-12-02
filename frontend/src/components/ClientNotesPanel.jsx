@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { NotebookText, Save } from 'lucide-react'
+import { NotebookText, Pencil, Save } from 'lucide-react'
 import authService from '@/services/authService'
+import { useAuth } from '@/contexts/AuthContext'
 
 const formatWhen = (value) => {
   const parsed = new Date(value)
@@ -33,6 +34,51 @@ export default function ClientNotesPanel({
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  // Inline editing of a note the viewer wrote.
+  const { user } = useAuth()
+  const [editingId, setEditingId] = useState(null)
+  const [editDraft, setEditDraft] = useState('')
+  const [editSaving, setEditSaving] = useState(false)
+
+  const canEdit = (note) =>
+    Boolean(user?.id) && String(note.authorId) === String(user.id)
+
+  const startEdit = (note) => {
+    setEditingId(note.noteId)
+    setEditDraft(note.content || '')
+    setError('')
+  }
+
+  const cancelEdit = () => {
+    setEditingId(null)
+    setEditDraft('')
+  }
+
+  const saveEdit = async (note) => {
+    const content = editDraft.trim()
+    if (!content || !clientUserId) return
+    if (content === (note.content || '').trim()) {
+      cancelEdit()
+      return
+    }
+    setEditSaving(true)
+    setError('')
+    try {
+      const updated = await authService.updateClientNote(
+        clientUserId,
+        note.noteId,
+        content,
+      )
+      // The edit is saved as a new version: replace the old one in the list.
+      setNotes((prev) => prev.map((n) => (n.noteId === note.noteId ? updated : n)))
+      cancelEdit()
+    } catch (err) {
+      console.error('Failed to update note:', err)
+      setError(err?.message || 'Could not update the note.')
+    } finally {
+      setEditSaving(false)
+    }
+  }
 
   const load = useCallback(async () => {
     if (!clientUserId) {
@@ -135,9 +181,55 @@ export default function ClientNotesPanel({
                         {ROLE_LABEL[note.authorRole] || 'Note'}
                       </span>
                     </span>
-                    <span>{formatWhen(note.createdAt)}</span>
+                    <span className='flex items-center gap-2'>
+                      {formatWhen(note.createdAt)}
+                      {note.version > 1 && (
+                        <span className='italic text-gray-400'>(edited)</span>
+                      )}
+                      {canEdit(note) && editingId !== note.noteId && (
+                        <button
+                          type='button'
+                          onClick={() => startEdit(note)}
+                          disabled={editSaving}
+                          className='inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-semibold text-gray-700 hover:bg-[#F6B72D]/20 disabled:opacity-50'
+                          aria-label='Edit note'
+                        >
+                          <Pencil className='w-3 h-3' /> Edit
+                        </button>
+                      )}
+                    </span>
                   </div>
-                  <p className='mt-1 whitespace-pre-wrap text-sm text-gray-800'>{note.content}</p>
+                  {editingId === note.noteId ? (
+                    <div className='mt-2'>
+                      <textarea
+                        value={editDraft}
+                        onChange={(e) => setEditDraft(e.target.value)}
+                        disabled={editSaving}
+                        autoFocus
+                        className='w-full min-h-[90px] rounded-lg border border-gray-200 bg-white p-2 text-sm text-gray-800 focus:border-[#F6B72D] focus:ring-2 focus:ring-[#F6B72D]/30 outline-none disabled:bg-gray-50'
+                      />
+                      <div className='mt-2 flex items-center gap-2'>
+                        <button
+                          type='button'
+                          onClick={() => saveEdit(note)}
+                          disabled={editSaving || !editDraft.trim()}
+                          className='inline-flex items-center gap-1 rounded-md bg-[#F6B72D] px-3 py-1.5 text-xs font-semibold text-black hover:bg-[#e6b82a] disabled:opacity-50 disabled:cursor-not-allowed'
+                        >
+                          <Save className='w-3.5 h-3.5' /> {editSaving ? 'Saving...' : 'Save'}
+                        </button>
+                        <button
+                          type='button'
+                          onClick={cancelEdit}
+                          disabled={editSaving}
+                          className='rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50'
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className='mt-1 whitespace-pre-wrap text-sm text-gray-800'>{note.content}</p>
+                  )}
                 </li>
               )
             })}

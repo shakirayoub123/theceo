@@ -14,7 +14,6 @@ import clientAPIService from '@/services/clientAPIService'
 import trainerAPIService from '@/services/trainerAPIService'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getAssetUrl } from '@/lib/utils'
 import { CreditCard } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import { MeetingAccessValidation } from '@/components/MeetingAccessValidation'
@@ -50,8 +49,6 @@ const ClientMeetingContent = ({ meetingId, meetingRole, userRole }) => {
   const [roomUrlError, setRoomUrlError] = useState(null)
   const [token, setToken] = useState(null)
   const [serviceData, setServiceData] = useState(null)
-  const [chapterLoading, setChapterLoading] = useState(false)
-  const [activeChapterId, setActiveChapterId] = useState(null)
   const meetingAPIService =
     meetingRole === 'trainer' ? trainerAPIService : clientAPIService
   const isSalesUser = userRole === 'sales'
@@ -171,22 +168,17 @@ const ClientMeetingContent = ({ meetingId, meetingRole, userRole }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meetingId, meetingRole]) // Keep setup tied to the meeting and host/client mode.
 
-  // Load program details to surface chapters/videos
+  // Load program details for the Learning Resources files and progress
   useEffect(() => {
     const fetchProgramDetails = async () => {
       if (!meetingDetails?.programId) return
       try {
-        setChapterLoading(true)
         const data = await clientAPIService.getServiceDetails(
           meetingDetails.programId,
         )
         setServiceData(data)
-        const firstChapterId = data?.chapters?.[0]?.id || null
-        setActiveChapterId(firstChapterId)
       } catch (err) {
         console.error('Failed to load program details for meeting:', err)
-      } finally {
-        setChapterLoading(false)
       }
     }
     fetchProgramDetails()
@@ -195,15 +187,6 @@ const ClientMeetingContent = ({ meetingId, meetingRole, userRole }) => {
   const programId = meetingDetails?.programId
   const programTitle = meetingDetails?.programTitle
   const chapters = useMemo(() => serviceData?.chapters || [], [serviceData])
-  const currentChapter =
-    chapters.find((chapter) => chapter.id === activeChapterId) || chapters[0]
-  const currentVideoUrl = currentChapter?.video
-    ? getAssetUrl(currentChapter.video)
-    : null
-  const currentDescription =
-    currentChapter?.description ||
-    serviceData?.description ||
-    'No description available for this session yet.'
 
   const overallProgress = useMemo(() => {
     if (!chapters.length) return null
@@ -341,49 +324,11 @@ const ClientMeetingContent = ({ meetingId, meetingRole, userRole }) => {
             </div>
           )}
 
-          {serviceData && (
-            <div className='border-2 border-[#F6B72D] rounded-xl bg-white p-4'>
-              <div className='flex items-center justify-between flex-wrap gap-2 mb-3'>
-                <div>
-                  <p className='text-xs text-gray-500 uppercase font-semibold'>
-                    Program Session
-                  </p>
-                  <h3 className='text-lg font-semibold text-gray-900'>
-                    {currentChapter?.title || serviceData.title}
-                  </h3>
-                </div>
-                {chapterLoading && (
-                  <span className='text-xs text-gray-600'>
-                    Loading content...
-                  </span>
-                )}
-              </div>
-
-              {currentVideoUrl ? (
-                <div className='w-full aspect-video rounded-lg overflow-hidden bg-black mb-4'>
-                  <video
-                    src={currentVideoUrl}
-                    controls
-                    className='w-full h-full object-contain'
-                  />
-                </div>
-              ) : (
-                <div className='w-full aspect-video rounded-lg bg-gray-100 flex items-center justify-center mb-4'>
-                  <p className='text-sm text-gray-600'>
-                    No video for this chapter.
-                  </p>
-                </div>
-              )}
-
-              <div
-                className='text-sm text-gray-700 leading-relaxed font-exo space-y-2'
-                dangerouslySetInnerHTML={{ __html: currentDescription }}
-              />
-            </div>
-          )}
+          {/* Meeting Notes sit on the left, next to Learning Resources. */}
+          <PrivateNotes title={'Meeting Notes'} />
         </div>
 
-        <div className='col-span-12 xl:col-span-4 flex flex-col gap-6'>
+        <div className='col-span-12 xl:col-span-4 flex flex-col gap-6 min-w-0'>
           <div className='xl:sticky xl:top-6 flex flex-col gap-6'>
             <MeetingResources
               programId={programId}
@@ -397,61 +342,7 @@ const ClientMeetingContent = ({ meetingId, meetingRole, userRole }) => {
 
             {isSalesUser && <SalesCallTools meetingDetails={meetingDetails} />}
 
-            {serviceData && (
-              <div className='border-2 border-[#F6B72D] rounded-xl bg-white p-4'>
-                <div className='flex items-center justify-between mb-3'>
-                  <h4 className='text-md font-semibold text-gray-900'>
-                    Program Learning Sessions
-                  </h4>
-                  <span className='text-xs text-gray-500'>
-                    {chapters.length} items
-                  </span>
-                </div>
-                <div className='space-y-2 max-h-[480px] overflow-auto pr-1'>
-                  {chapters.map((chapter) => (
-                    <button
-                      key={chapter.id}
-                      className={`w-full text-left p-3 rounded-lg border transition-colors ${
-                        chapter.id === currentChapter?.id
-                          ? 'border-[#F6B72D] bg-[#FFF9EB]'
-                          : 'border-gray-200 hover:border-[#F6B72D]'
-                      }`}
-                      onClick={() => setActiveChapterId(chapter.id)}
-                    >
-                      <div className='flex items-start justify-between gap-2'>
-                        <div>
-                          <p className='text-sm font-semibold text-gray-900'>
-                            {chapter.title}
-                          </p>
-                        </div>
-                        {typeof chapter.progress === 'number' && (
-                          <span className='text-xs font-semibold text-gray-700'>
-                            {chapter.progress}%
-                          </span>
-                        )}
-                      </div>
-                      {chapter.description && (
-                        <div
-                          className='text-xs text-gray-600 mt-1 line-clamp-2 font-exo'
-                          dangerouslySetInnerHTML={{
-                            __html: chapter.description,
-                          }}
-                        />
-                      )}
-                    </button>
-                  ))}
-                  {chapters.length === 0 && (
-                    <p className='text-sm text-gray-600'>
-                      No learning sessions available yet.
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-
             <MeetingRecordings meetingId={meetingId} />
-
-            <PrivateNotes title={'Meeting Notes'} />
           </div>
         </div>
       </div>

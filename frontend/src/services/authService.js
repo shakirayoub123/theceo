@@ -960,6 +960,19 @@ class AuthService {
     return this.handleResponse(response)
   }
 
+  // Edit a note you wrote. Returns the saved (new) version of the note.
+  async updateClientNote(clientUserId, noteId, content) {
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/people/clients/${clientUserId}/notes/${noteId}/`,
+      {
+        method: 'PUT',
+        headers: { ...this.getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content }),
+      },
+    )
+    return this.handleResponse(response)
+  }
+
   // Client details for the video call window (staff on the call only).
   async getMeetingClientInfo(meetingId) {
     const response = await this.fetchWithCredentials(

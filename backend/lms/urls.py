@@ -370,6 +370,11 @@ urlpatterns = [
         name="trainer-dashboard",
     ),
     path(
+        "trainer/programs/<service_id>/resources/",
+        trainer_views.TrainerProgramResourcesView.as_view(),
+        name="trainer-program-resources",
+    ),
+    path(
         "trainer/clients/",
         trainer_views.TrainerClientsView.as_view(),
         name="trainer-clients",

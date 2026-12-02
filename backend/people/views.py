@@ -2749,8 +2749,9 @@ class ClientNotesView(APIView):
         """Get client notes (clients only see their own notes)."""
         client, access = self.get_client(clientId, request.user)
 
+        # Editing a note saves a new version; list only the latest version.
         notes = (
-            ClientNote.objects.filter(client=client)
+            ClientNote.objects.filter(client=client, next_versions__isnull=True)
             .select_related("advisor")
             .order_by("-created_at")
         )
@@ -2820,8 +2821,13 @@ class ClientNoteDetailView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def put(self, request, clientId, noteId):
-        """Update a client note"""
+        """Update a client note (only its author, or an admin)."""
         client, note = self.get_client_and_note(clientId, noteId, request.user)
+        user = request.user
+        if note.advisor_id != user.id and not (
+            getattr(user, "role", "") == "admin" or user.is_superuser
+        ):
+            raise PermissionDenied("You can only edit notes you wrote.")
 
         serializer = ClientNoteUpdateSerializer(note, data=request.data, partial=True)
         if serializer.is_valid():

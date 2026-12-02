@@ -4,6 +4,13 @@ import clientAPIService from '@/services/clientAPIService'
 import { getAssetUrl } from '@/lib/utils'
 import { Button } from './ui/button'
 
+// "SESSION 1_PERSONAL AND ..." -> "SESSION 1 PERSONAL AND ..." so names wrap.
+const readableName = (name) =>
+  String(name || '')
+    .replace(/_+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim() || 'Untitled'
+
 export function MeetingResources({
   programId,
   programTitle,
@@ -131,14 +138,14 @@ export function MeetingResources({
   }
 
   return (
-    <div className='border-2 border-[#F6B72D] rounded-xl p-6 bg-white'>
-      <div className='flex items-center justify-between mb-4 flex-wrap gap-2'>
-        <div>
+    <div className='border-2 border-[#F6B72D] rounded-xl p-4 sm:p-6 bg-white min-w-0'>
+      <div className='flex items-start justify-between mb-4 flex-wrap gap-2'>
+        <div className='min-w-0'>
           <h3 className='text-lg font-semibold text-gray-900'>
             Learning Resources
           </h3>
           {programTitle && (
-            <p className='text-sm text-gray-600'>
+            <p className='text-sm text-gray-600 break-words'>
               Linked program: {programTitle}
             </p>
           )}
@@ -154,17 +161,17 @@ export function MeetingResources({
       {error ? (
         <div className='text-red-600 text-sm'>{error}</div>
       ) : (
-        <div
-          className={`grid grid-cols-1 ${
-            showModules ? 'lg:grid-cols-2' : ''
-          } gap-4`}
-        >
+        // Sections stack: this panel sits in narrow sidebars on meeting pages.
+        <div className='grid grid-cols-1 gap-4 min-w-0'>
           {showModules && (
-            <div className='border rounded-lg p-4 bg-gray-50'>
+            <div className='border rounded-lg p-3 sm:p-4 bg-gray-50 min-w-0'>
               <div className='flex items-center gap-2 mb-3'>
-                <BookOpen className='h-4 w-4 text-[#F6B72D]' />
+                <BookOpen className='h-4 w-4 shrink-0 text-[#F6B72D]' />
                 <span className='font-semibold text-gray-900'>
                   Program Sessions
+                </span>
+                <span className='ml-auto text-xs text-gray-500'>
+                  {modules.length}
                 </span>
               </div>
               {modules.length === 0 ? (
@@ -172,19 +179,17 @@ export function MeetingResources({
                   No sessions have been shared yet.
                 </p>
               ) : (
-                <div className='space-y-3 max-h-72 overflow-auto pr-1'>
+                <div className='space-y-2 max-h-72 overflow-y-auto overflow-x-hidden pr-1'>
                   {modules.map((module) => (
                     <div
                       key={module.id}
-                      className='p-3 rounded-md border bg-white shadow-sm'
+                      className='p-3 rounded-md border bg-white shadow-sm min-w-0'
                     >
-                      <div className='flex items-center justify-between'>
-                        <h4 className='font-medium text-gray-900 text-sm'>
-                          {module.title}
-                        </h4>
-                      </div>
+                      <h4 className='font-medium text-gray-900 text-sm leading-snug [overflow-wrap:anywhere]'>
+                        {readableName(module.title)}
+                      </h4>
                       {module.description && (
-                        <p className='text-xs text-gray-600 mt-1 line-clamp-2'>
+                        <p className='text-xs text-gray-600 mt-1 line-clamp-2 [overflow-wrap:anywhere]'>
                           {module.description}
                         </p>
                       )}
@@ -195,16 +200,17 @@ export function MeetingResources({
             </div>
           )}
 
-          <div className='border rounded-lg p-4 bg-gray-50 flex flex-col gap-3'>
+          <div className='border rounded-lg p-3 sm:p-4 bg-gray-50 flex flex-col gap-3 min-w-0'>
             <div className='flex items-center gap-2'>
-              <FileText className='h-4 w-4 text-[#F6B72D]' />
+              <FileText className='h-4 w-4 shrink-0 text-[#F6B72D]' />
               <span className='font-semibold text-gray-900'>Shared Files</span>
+              <span className='ml-auto text-xs text-gray-500'>{files.length}</span>
             </div>
 
             {files.length === 0 ? (
               <p className='text-sm text-gray-600'>No files uploaded yet.</p>
             ) : (
-              <div className='space-y-2 max-h-64 overflow-auto pr-1'>
+              <div className='space-y-2 max-h-72 overflow-y-auto overflow-x-hidden pr-1'>
                 {files.map((file) => (
                   <a
                     key={file.id}
@@ -212,17 +218,18 @@ export function MeetingResources({
                     download={file.title}
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='flex items-center justify-between p-3 rounded-md bg-white border hover:border-[#F6B72D] transition-colors'
+                    className='flex items-start gap-3 p-3 rounded-md bg-white border hover:border-[#F6B72D] transition-colors min-w-0'
                   >
-                    <div>
-                      <p className='text-sm font-medium text-gray-900'>
-                        {file.title}
+                    <FileText className='h-4 w-4 mt-0.5 shrink-0 text-gray-400' />
+                    <div className='min-w-0 flex-1'>
+                      <p className='text-sm font-medium text-gray-900 leading-snug [overflow-wrap:anywhere]'>
+                        {readableName(file.title)}
                       </p>
-                      <p className='text-xs text-gray-600'>
+                      <p className='text-xs text-gray-500 mt-0.5'>
                         {file.type || 'file'}
                       </p>
                     </div>
-                    <span className='text-xs text-[#F6B72D] font-semibold'>
+                    <span className='shrink-0 text-xs text-[#F6B72D] font-semibold'>
                       Download
                     </span>
                   </a>

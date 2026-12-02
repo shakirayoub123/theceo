@@ -484,6 +484,8 @@ class ClientNoteSerializer(serializers.ModelSerializer):
     isPinned = serializers.BooleanField(source="is_pinned", read_only=True)
     advisorName = serializers.SerializerMethodField()
     authorRole = serializers.CharField(source="advisor.role", read_only=True)
+    # Lets the UI show "Edit" only on notes the viewer wrote.
+    authorId = serializers.CharField(source="advisor_id", read_only=True)
     createdAt = serializers.DateTimeField(source="created_at", read_only=True)
     updatedAt = serializers.DateTimeField(source="updated_at", read_only=True)
     version = serializers.IntegerField(read_only=True)
@@ -498,6 +500,7 @@ class ClientNoteSerializer(serializers.ModelSerializer):
             "isPinned",
             "advisorName",
             "authorRole",
+            "authorId",
             "createdAt",
             "updatedAt",
             "version",

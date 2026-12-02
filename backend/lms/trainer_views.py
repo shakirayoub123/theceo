@@ -947,3 +947,42 @@ class TrainerClientAssessmentView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class TrainerProgramResourcesView(APIView):
+    """GET /api/lms/trainer/programs/<service_id>/resources/
+
+    Program learning resources (chapters and files) for the coach's meeting
+    page - the same content the client sees during the call.
+    """
+
+    permission_classes = [IsAuthenticated, IsTrainer]
+
+    def get(self, request, service_id):
+        from lms.client_serializers import ClientServiceDetailSerializer
+        from lms.meeting_access import is_global_meeting_coach
+
+        try:
+            service = Service.objects.get(pk=service_id)
+        except (Service.DoesNotExist, ValueError):
+            return Response(
+                {"error": "Program not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        trainer = request.user
+        can_view = (
+            is_global_meeting_coach(trainer)
+            or service.trainer_id == trainer.id
+            or service.advisors.filter(id=trainer.id).exists()
+            or MeetingAttendee.objects.filter(
+                meeting__service=service, user=trainer
+            ).exists()
+        )
+        if not can_view:
+            return Response(
+                {"error": "You are not a coach on this program."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = ClientServiceDetailSerializer(service, context={"request": request})
+        return Response(serializer.data, status=status.HTTP_200_OK)

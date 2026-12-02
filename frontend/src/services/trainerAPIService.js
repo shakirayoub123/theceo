@@ -200,6 +200,18 @@ class TrainerAPIService {
     return this.handleResponse(response)
   }
 
+  // Program learning resources (chapters and files) for the meeting page
+  async getProgramResources(programId) {
+    const response = await this.fetchWithCredentials(
+      `${this.baseURL}/lms/trainer/programs/${programId}/resources/`,
+      {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      },
+    )
+    return this.handleResponse(response)
+  }
+
   // Resume an existing meeting session (for handling 409 conflicts)
   async resumeMeeting(meetingId) {
     const response = await this.fetchWithCredentials(
