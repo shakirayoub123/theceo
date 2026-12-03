@@ -215,12 +215,22 @@ class Meeting(models.Model):
                 if meeting_expires_at > token_expires_at:
                     token_expires_at = meeting_expires_at
 
+            owner = is_owner or self.scheduled_by == user
+            # Staff (coaches, sales, admins) may record any meeting they join;
+            # clients never see the Record button.
+            can_record = (
+                owner
+                or user.is_superuser
+                or getattr(user, "role", "") in ("trainer", "sales", "admin")
+            )
+
             # Create room token
             token = daily_service.create_room_token(
                 room_name=self.get_daily_room_name(),
                 user_id=str(user.id),
                 user_name=user_name,
-                is_owner=is_owner or self.scheduled_by == user,
+                is_owner=owner,
+                can_record=can_record,
                 properties={
                     "exp": int(token_expires_at.timestamp())
                 },

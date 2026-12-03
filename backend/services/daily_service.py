@@ -151,7 +151,8 @@ class DailyService:
         return f"https://{domain}/{room_name}"
 
     def create_room_token(
-        self, room_name, user_id, user_name, is_owner=False, properties=None
+        self, room_name, user_id, user_name, is_owner=False, properties=None,
+        can_record=None,
     ):
         """
         Create a room token for a participant
@@ -162,6 +163,8 @@ class DailyService:
             user_name (str): User display name
             is_owner (bool): Whether user is room owner
             properties (dict): Token properties
+            can_record (bool): Whether the user sees Daily's Record button.
+                Defaults to is_owner.
 
         Returns:
             str: Room token
@@ -185,12 +188,16 @@ class DailyService:
             "start_audio_off": False,
         }
 
-        # Only owners (the meeting's scheduler) may record. Meeting rooms are created
-        # with room-level enable_recording (scheduling/models.py), which shows the
-        # Record button to every participant, so hide it for non-owners.
-        if is_owner and os.getenv("DAILY_ENABLE_CLOUD_RECORDING", "false").lower() == "true":
+        # Meeting rooms are created with room-level enable_recording
+        # (scheduling/models.py), which shows the Record button to every
+        # participant, so hide it for anyone not allowed to record (clients).
+        # Coaches may record meetings someone else scheduled, so this is decided
+        # separately from ownership.
+        if can_record is None:
+            can_record = is_owner
+        if can_record and os.getenv("DAILY_ENABLE_CLOUD_RECORDING", "false").lower() == "true":
             default_properties["enable_recording"] = "cloud"
-        elif not is_owner:
+        elif not can_record:
             default_properties["enable_recording_ui"] = False
 
         # Set token expiration (24 hours from now)

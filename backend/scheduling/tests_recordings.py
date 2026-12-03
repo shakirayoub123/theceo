@@ -147,3 +147,41 @@ class MeetingRecordingTests(TestCase):
         self.assertFalse(MeetingRecording.objects.filter(daily_recording_id="rec-live").exists())
         self.assertEqual(mock_get.call_count, 1)  # throttled: second request did not call Daily
         self.assertEqual(len(mail.outbox), 0)
+
+
+class RecordButtonTokenTests(TestCase):
+    """Who sees Daily's Record button: staff yes (even if they didn't schedule), clients no."""
+
+    def setUp(self):
+        self.sales = make_user("tok-sales", "sales")
+        self.coach = make_user("tok-coach", "trainer", is_approved=True)
+        self.client_user = make_user("tok-client", "client")
+        mt = MeetingType.objects.create(name="Sales Call")
+        self.meeting = Meeting.objects.create(
+            title="Sales Meeting with Jack", meeting_type=mt, scheduled_by=self.sales,
+            scheduled_at=timezone.now(), duration=timedelta(hours=1),
+            daily_room_name="meeting-tok", is_daily_room_active=True,
+        )
+
+    @patch("services.daily_service.requests.post")
+    def _token_props(self, user, mock_post):
+        mock_post.return_value = MagicMock(status_code=200)
+        mock_post.return_value.json.return_value = {"token": "t"}
+        with patch.dict("os.environ", {"DAILY_API_KEY": "test-key"}):
+            self.meeting.get_daily_room_token(user)
+        return mock_post.call_args.kwargs["json"]["properties"]
+
+    def test_coach_who_did_not_schedule_can_record(self):
+        props = self._token_props(self.coach)
+        self.assertFalse(props["is_owner"])
+        self.assertNotIn("enable_recording_ui", props)
+
+    def test_scheduler_can_record(self):
+        props = self._token_props(self.sales)
+        self.assertTrue(props["is_owner"])
+        self.assertNotIn("enable_recording_ui", props)
+
+    def test_client_cannot_record(self):
+        props = self._token_props(self.client_user)
+        self.assertFalse(props["is_owner"])
+        self.assertIs(props["enable_recording_ui"], False)
