@@ -230,9 +230,12 @@ export default function Footer() {
         </div>
 
         {/* Copyright / Bottom Bar */}
-        <div className='border-t border-white/10 pt-6'>
-          <div className='flex flex-col md:flex-row items-center justify-between gap-4'>
-            <div className='flex flex-wrap items-center justify-center md:justify-start text-[12px] md:text-[13px] font-bold text-gray-300 gap-2'>
+        {/* Extra room so the floating contact button (bottom-right) never covers this text. */}
+        <div className='border-t border-white/10 pt-6 pb-20 md:pb-0'>
+          {/* Wide screens: one straight line - tagline left, copyright centred between,
+              credit right (padded clear of the widget icon). Narrower: stacked, centred. */}
+          <div className='flex flex-col items-center gap-3 xl:grid xl:grid-cols-[auto_1fr_auto] xl:gap-6 text-[12px] md:text-[13px]'>
+            <div className='flex flex-wrap items-center justify-center xl:justify-start xl:flex-nowrap whitespace-nowrap font-bold text-gray-300 gap-2'>
               <span className='text-white'>The CEO Influencers</span>
               <span className='text-gray-600'>•</span>
               <span>Building Better Leaders</span>
@@ -240,8 +243,20 @@ export default function Footer() {
               <span className='text-[#F6B72D]'>#1 Leadership Coaching</span>
             </div>
 
-            <div className='text-center md:text-right text-[12px] md:text-[13px] text-gray-500 font-medium'>
+            <div className='text-center text-gray-500 font-medium whitespace-nowrap'>
               {t('footer.copyright', '© 2026 The CEO Influencers. All rights reserved.')}
+            </div>
+
+            <div className='text-center xl:text-right xl:pr-14 whitespace-nowrap text-gray-500 font-medium'>
+              Designed by{' '}
+              <a
+                href='https://mirwebsolutions.com/'
+                target='_blank'
+                rel='noopener noreferrer'
+                className='text-gray-300 hover:text-[#F6B72D] underline-offset-2 hover:underline transition-colors'
+              >
+                Mir Web Solutions
+              </a>
             </div>
           </div>
         </div>
