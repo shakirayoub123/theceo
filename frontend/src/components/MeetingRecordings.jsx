@@ -6,24 +6,35 @@ import { formatDuration, formatWhen } from '@/lib/recordingFormat'
 
 /**
  * Recordings the logged-in user can watch (meetings they took part in).
- * Pass `meetingId` to show only that meeting's recordings.
- * Renders nothing when there are none, so it never clutters a page.
+ * Pass `meetingId` to show only that meeting's recordings; that view renders
+ * nothing when there are none. The dashboard view (no `meetingId`) always
+ * shows, with an empty or error message, so users know where recordings appear.
  */
 export default function MeetingRecordings({ meetingId, limit = 5, className = '' }) {
   const [recordings, setRecordings] = useState([])
+  const [status, setStatus] = useState('loading') // loading | ready | error
 
   useEffect(() => {
     let cancelled = false
+    setStatus('loading')
     authService
       .getRecordings(meetingId)
-      .then((data) => !cancelled && setRecordings(data?.recordings || []))
-      .catch(() => !cancelled && setRecordings([]))
+      .then((data) => {
+        if (cancelled) return
+        setRecordings(data?.recordings || [])
+        setStatus('ready')
+      })
+      .catch(() => {
+        if (cancelled) return
+        setRecordings([])
+        setStatus('error')
+      })
     return () => {
       cancelled = true
     }
   }, [meetingId])
 
-  if (!recordings.length) return null
+  if (!recordings.length && (meetingId || status === 'loading')) return null
   const shown = recordings.slice(0, limit)
 
   return (
@@ -34,6 +45,13 @@ export default function MeetingRecordings({ meetingId, limit = 5, className = ''
         </span>
         <span className='rounded-full bg-black/10 px-2 py-1 text-[10px] text-black'>{recordings.length}</span>
       </div>
+      {!recordings.length && (
+        <p className='px-4 py-3 text-sm text-gray-500'>
+          {status === 'error'
+            ? 'Could not load recordings. Please refresh the page.'
+            : 'No recordings yet. Recordings appear here, and are emailed to you, shortly after a recorded session ends.'}
+        </p>
+      )}
       <ul className='divide-y divide-gray-100'>
         {shown.map((recording) => (
           <li key={recording.id}>

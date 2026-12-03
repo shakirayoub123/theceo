@@ -2,6 +2,18 @@
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
+// Endpoints where a 401 is a real answer (bad password, expired session), not
+// a stale access cookie to renew.
+const NO_REFRESH_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/verify-otp',
+  '/auth/reset-password',
+]
+
 class AuthService {
   constructor() {
     this.baseURL = API_BASE_URL
@@ -24,12 +36,33 @@ class AuthService {
     return {}
   }
 
-  // Always include cookies for cross-origin API requests
+  // Always include cookies for cross-origin API requests. The access cookie
+  // lasts 15 minutes: on a 401, renew it from the refresh cookie and retry once.
   async fetchWithCredentials(url, options = {}) {
-    return fetch(url, {
-      ...options,
-      credentials: 'include',
-    })
+    const send = () => fetch(url, { ...options, credentials: 'include' })
+    const response = await send()
+    if (response.status !== 401 || NO_REFRESH_PATHS.some((p) => String(url).includes(p))) {
+      return response
+    }
+    return (await this.refreshSession()) ? send() : response
+  }
+
+  // Renew the access cookie. Concurrent callers share one request, because the
+  // refresh token rotates and a second parallel refresh would be rejected.
+  refreshSession() {
+    if (!this.refreshPromise) {
+      this.refreshPromise = fetch(`${this.baseURL}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      })
+        .then((res) => res.ok)
+        .catch(() => false)
+        .finally(() => {
+          this.refreshPromise = null
+        })
+    }
+    return this.refreshPromise
   }
 
   // Helper method to handle API responses

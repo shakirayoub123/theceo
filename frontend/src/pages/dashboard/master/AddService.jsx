@@ -877,7 +877,7 @@ export default function AddService() {
                       <div className='space-y-4'>
                         <div className='flex items-center justify-between'>
                           <span className='text-sm font-medium text-gray-600'>
-                            Editing Week {chapterIndex + 1}
+                            Editing Session {chapterIndex}
                           </span>
                           <div className='flex gap-2'>
                             <Button
@@ -1096,7 +1096,7 @@ export default function AddService() {
                           <div className='flex items-center gap-3'>
                             <GripVertical className='w-4 h-4 text-gray-400 cursor-grab' />
                             <span className='text-sm font-medium text-gray-600'>
-                              Week {chapterIndex + 1}
+                              Session {chapterIndex}
                             </span>
                             <span className='font-medium text-gray-900'>
                               {chapter.title}

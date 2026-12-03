@@ -185,9 +185,13 @@ class DailyService:
             "start_audio_off": False,
         }
 
-        # Add recording capability only for owners when enabled
+        # Only owners (the meeting's scheduler) may record. Meeting rooms are created
+        # with room-level enable_recording (scheduling/models.py), which shows the
+        # Record button to every participant, so hide it for non-owners.
         if is_owner and os.getenv("DAILY_ENABLE_CLOUD_RECORDING", "false").lower() == "true":
             default_properties["enable_recording"] = "cloud"
+        elif not is_owner:
+            default_properties["enable_recording_ui"] = False
 
         # Set token expiration (24 hours from now)
         import time

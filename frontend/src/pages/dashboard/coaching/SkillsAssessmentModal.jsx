@@ -139,7 +139,7 @@ export default function SkillsAssessmentModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className='bg-[#0f172a] text-white p-5 sm:p-6 border-b border-[#F6B72D]/40 flex flex-wrap items-start justify-between gap-4'>
+        <div className='shrink-0 bg-[#0f172a] text-white p-5 sm:p-6 border-b border-[#F6B72D]/40 flex flex-wrap items-start justify-between gap-4'>
           <div className='flex-1 min-w-[280px]'>
             <div className='flex items-center gap-2 mb-2'>
               <span className='px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-[#F6B72D] text-black'>
@@ -169,7 +169,7 @@ export default function SkillsAssessmentModal({
         </div>
 
         {/* Experience Tiers Legend Bar */}
-        <div className='bg-gray-100 border-b border-gray-200 px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-gray-700'>
+        <div className='shrink-0 bg-gray-100 border-b border-gray-200 px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-gray-700'>
           <span className='font-bold uppercase tracking-wider text-gray-900'>Experience Levels:</span>
           {EXPERIENCE_TIERS.map((tier) => (
             <span key={tier.key} className='inline-flex items-center gap-1.5'>
@@ -180,7 +180,7 @@ export default function SkillsAssessmentModal({
         </div>
 
         {/* Navigation Tabs */}
-        <div className='bg-white border-b border-gray-200 px-6 flex items-center gap-2 overflow-x-auto text-xs sm:text-sm font-bold'>
+        <div className='shrink-0 bg-white border-b border-gray-200 px-6 flex items-center gap-2 overflow-x-auto text-xs sm:text-sm font-bold'>
           <button
             type='button'
             onClick={() => setActiveTab('soft_skills')}
@@ -217,7 +217,7 @@ export default function SkillsAssessmentModal({
         </div>
 
         {/* Modal Body */}
-        <div className='p-6 overflow-y-auto space-y-6 flex-1 font-exo bg-gray-50'>
+        <div className='p-6 overflow-y-auto space-y-6 flex-1 min-h-0 font-exo bg-gray-50'>
           {/* TAB 1: SOFT SKILLS */}
           {activeTab === 'soft_skills' && (
             <div className='space-y-6'>
@@ -542,7 +542,7 @@ export default function SkillsAssessmentModal({
         </div>
 
         {/* Modal Footer */}
-        <div className='bg-white px-6 py-4 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3'>
+        <div className='shrink-0 bg-white px-6 py-4 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3'>
           <div className='flex items-center gap-2 text-xs font-semibold text-gray-600'>
             <span>Evaluated: {summary.answeredCount} / {summary.total} Skills</span>
             <span>•</span>

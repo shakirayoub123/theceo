@@ -71,6 +71,34 @@ export const AuthProvider = ({ children }) => {
     }
   }, [applyLoggedOutState])
 
+  // The access cookie expires 15 minutes after it is issued, while the session
+  // itself stays alive as long as the user is active. Renew it every 10 minutes,
+  // and right away when the tab comes back (timers pause while a laptop sleeps),
+  // so API calls such as notes and recordings keep working.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined
+    const REFRESH_EVERY_MS = 10 * 60 * 1000
+    let lastRefresh = Date.now()
+    const refresh = () => {
+      lastRefresh = Date.now()
+      void authService.refreshSession()
+    }
+    const timer = window.setInterval(refresh, REFRESH_EVERY_MS)
+    const handleVisible = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastRefresh > 60 * 1000
+      ) {
+        refresh()
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisible)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', handleVisible)
+    }
+  }, [isAuthenticated])
+
   // Login function
   const login = async (credentials) => {
     console.log('AuthContext: Starting login process')

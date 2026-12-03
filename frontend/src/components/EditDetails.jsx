@@ -166,7 +166,7 @@ export function EditDetails({ initialData, onSubmit, onCancel }) {
                 >
                   <div className='flex items-center gap-3'>
                     <span className='text-sm font-medium text-gray-600'>
-                      Week {chapter.week}
+                      Session {chapter.week - 1}
                     </span>
                     <span className='font-medium text-gray-900'>
                       {chapter.title}

@@ -154,6 +154,47 @@ def save_recording(recording_id, room_name, start_ts=None, duration=None):
     return recording
 
 
+SYNC_CACHE_KEY = "daily_recordings_last_sync"
+SYNC_INTERVAL_SECONDS = 120
+
+
+def sync_recent_recordings():
+    """Import finished Daily recordings not yet in the database.
+
+    Safety net for when the webhook is missing or fails, so recordings still
+    appear on dashboards. Runs at most once per SYNC_INTERVAL_SECONDS and sends
+    no email (the webhook and `sync_daily_recordings --email` handle that).
+    """
+    from django.core.cache import cache
+
+    if not os.getenv("DAILY_API_KEY") or not cache.add(SYNC_CACHE_KEY, 1, SYNC_INTERVAL_SECONDS):
+        return 0
+    try:
+        response = requests.get(
+            f"{DAILY_API}/recordings", headers=_daily_headers(), params={"limit": 50}, timeout=10
+        )
+        response.raise_for_status()
+        items = [i for i in response.json().get("data", []) if i.get("status") == "finished" and i.get("id")]
+    except Exception:
+        logger.exception("Daily recordings sync failed")
+        return 0
+    # Skip recordings already saved and linked to a meeting; retry unlinked ones.
+    linked = set(
+        MeetingRecording.objects.filter(
+            daily_recording_id__in=[i["id"] for i in items], meeting__isnull=False
+        ).values_list("daily_recording_id", flat=True)
+    )
+    imported = 0
+    for item in items:
+        if item["id"] in linked:
+            continue
+        save_recording(item["id"], item.get("room_name"), item.get("start_ts"), item.get("duration"))
+        imported += 1
+    if imported:
+        logger.info("Daily recordings sync imported/linked %s recording(s)", imported)
+    return imported
+
+
 class DailyWebhookView(APIView):
     """Receives Daily.co webhook events."""
 
@@ -196,6 +237,7 @@ class RecordingListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        sync_recent_recordings()
         recordings = MeetingRecording.objects.select_related("meeting").exclude(meeting__isnull=True)
         if not _is_admin(request.user):
             recordings = recordings.filter(meeting__attendees__user=request.user)

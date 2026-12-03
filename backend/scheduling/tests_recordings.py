@@ -119,9 +119,31 @@ class MeetingRecordingTests(TestCase):
         self.api.force_authenticate(None)
         self.assertEqual(self.api.get(url).status_code, 401)
 
-    def test_list_shows_only_my_meetings(self):
+    @patch("scheduling.recording_views.sync_recent_recordings", return_value=0)
+    def test_list_shows_only_my_meetings(self, _sync):
         MeetingRecording.objects.create(meeting=self.meeting, daily_recording_id="rec-3", room_name="meeting-99-abc")
         self.api.force_authenticate(self.client_user)
         self.assertEqual(len(self.api.get("/api/scheduling/recordings/").data["recordings"]), 1)
         self.api.force_authenticate(self.outsider)
         self.assertEqual(len(self.api.get("/api/scheduling/recordings/").data["recordings"]), 0)
+
+    @patch("scheduling.recording_views.requests.get")
+    def test_list_imports_missed_recordings_from_daily_without_email(self, mock_get):
+        from django.core.cache import cache
+
+        cache.clear()
+        mock_get.return_value = MagicMock(json=lambda: {"data": [
+            {"id": "rec-missed", "room_name": "meeting-99-abc", "status": "finished", "start_ts": int(time.time()), "duration": 30},
+            {"id": "rec-live", "room_name": "meeting-99-abc", "status": "in-progress"},
+        ]})
+        mock_get.return_value.raise_for_status = lambda: None
+
+        for user in (self.client_user, self.coach):
+            self.api.force_authenticate(user)
+            ids = [r["id"] for r in self.api.get("/api/scheduling/recordings/").data["recordings"]]
+            self.assertEqual(len(ids), 1, user.username)
+
+        self.assertEqual(MeetingRecording.objects.get(daily_recording_id="rec-missed").meeting, self.meeting)
+        self.assertFalse(MeetingRecording.objects.filter(daily_recording_id="rec-live").exists())
+        self.assertEqual(mock_get.call_count, 1)  # throttled: second request did not call Daily
+        self.assertEqual(len(mail.outbox), 0)

@@ -297,11 +297,13 @@ export default function ClientDashboard() {
   const assessmentsToDisplay = useMemo(() => {
     return CLIENT_SIX_ASSESSMENTS_METADATA.map((meta) => {
       const live = clientAssessmentsList.find((a) => a.id === meta.id)
+      // The API reports status as `completed` (the same field the coach view uses).
+      const isCompleted = Boolean(live?.completed ?? live?.is_completed)
       return {
         ...meta,
         ...(live || {}),
-        is_completed: live?.is_completed || false,
-        status: live?.status || 'pending',
+        is_completed: isCompleted,
+        status: isCompleted ? 'completed' : 'pending',
         data: live?.data || [],
       }
     })

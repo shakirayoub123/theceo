@@ -182,7 +182,7 @@ const ServiceDetails = () => {
                 <div key={chapter.id} className='py-3 font-exo'>
                   <div className='flex justify-between items-start'>
                     <div className='flex items-start'>
-                      <p className='text-md font-bold'>Week {chapter.week}</p>
+                      <p className='text-md font-bold'>Session {chapter.week - 1}</p>
                       <div className='ml-2'>
                         <p className='text-lg font-bold'>{chapter.title}</p>
                         {openIndex === i && chapter.description && (
